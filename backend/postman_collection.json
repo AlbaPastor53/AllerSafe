@@ -8,6 +8,10 @@
     {
       "key": "baseUrl",
       "value": "http://localhost:3000/api"
+    },
+    {
+      "key": "eventId",
+      "value": ""
     }
   ],
   "item": [
@@ -16,6 +20,23 @@
       "request": {
         "method": "GET",
         "url": "{{baseUrl}}/health"
+      }
+    },
+    {
+      "name": "Register client",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\": \"Cliente Demo\", \"email\": \"cliente@allersafe.com\", \"password\": \"AllerSafe123!\"}"
+        },
+        "url": "{{baseUrl}}/auth/register"
       }
     },
     {
@@ -51,7 +72,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\"name\": \"Taller de cocina sin frutos secos\", \"description\": \"Recetas seguras y técnicas para evitar contaminación cruzada.\", \"date\": \"2026-12-20T17:00:00.000Z\", \"price\": 22, \"category\": \"alergias\", \"capacity\": 15}"
+          "raw": "{\"name\": \"Taller de cocina sin frutos secos\", \"description\": \"Recetas seguras y técnicas para evitar contaminación cruzada.\", \"host\": \"671234567890123456789001\", \"categories\": [\"671234567890123456789002\"], \"location\": \"671234567890123456789003\", \"classNumber\": 4, \"date\": \"2026-12-20T17:00:00.000Z\", \"time\": \"17:00\", \"price\": 22, \"capacity\": 15}"
         },
         "url": "{{baseUrl}}/events"
       }
@@ -66,7 +87,7 @@
     {
       "name": "Update event",
       "request": {
-        "method": "PUT",
+        "method": "PATCH",
         "header": [
           {
             "key": "Content-Type",
@@ -81,17 +102,54 @@
       }
     },
     {
-      "name": "Activate",
+      "name": "Set active",
       "request": {
         "method": "PATCH",
-        "url": "{{baseUrl}}/events/{{eventId}}/activate"
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"is_active\": false}"
+        },
+        "url": "{{baseUrl}}/events/{{eventId}}"
       }
     },
     {
-      "name": "Deactivate",
+      "name": "Publish event",
       "request": {
         "method": "PATCH",
-        "url": "{{baseUrl}}/events/{{eventId}}/deactivate"
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"status\": \"published\"}"
+        },
+        "url": "{{baseUrl}}/events/{{eventId}}/status"
+      }
+    },
+    {
+      "name": "Draft event",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"status\": \"draft\"}"
+        },
+        "url": "{{baseUrl}}/events/{{eventId}}/status"
       }
     },
     {
@@ -99,6 +157,13 @@
       "request": {
         "method": "DELETE",
         "url": "{{baseUrl}}/events/{{eventId}}"
+      }
+    },
+    {
+      "name": "Restore event",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/events/{{eventId}}/restore"
       }
     }
   ]

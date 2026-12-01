@@ -36,12 +36,6 @@ export class DeparturesService {
       .pipe(map((response) => extractList(response)));
   }
 
-  getById(id: string): Observable<Departure> {
-    return this.api
-      .get<ApiResponse<Departure>>(`departures/${encodeURIComponent(id)}`)
-      .pipe(map((response) => extractData(response)));
-  }
-
   create(payload: DeparturePayload): Observable<Departure> {
     return this.api
       .post<ApiResponse<Departure>>('departures', payload)
@@ -60,9 +54,5 @@ export class DeparturesService {
         status
       })
       .pipe(map((response) => extractData(response)));
-  }
-
-  remove(id: string): Observable<void> {
-    return this.api.delete<void>(`departures/${encodeURIComponent(id)}`);
   }
 }

@@ -184,10 +184,6 @@ export class ShopStore {
     void this.loadHome(true);
   }
 
-  reloadOptions(): void {
-    this.reloadHome();
-  }
-
   /**
    * Sustituye los filtros activos y recarga la lista.
    * Si los filtros no cambian, no hace nada (salvo que force sea true).

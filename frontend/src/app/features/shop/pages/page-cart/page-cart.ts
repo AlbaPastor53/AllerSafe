@@ -25,7 +25,13 @@ import { Layout } from '../../layout/layout';
         [totalProducts]="store.totalProducts()"
         [totalPrice]="store.totalPrice()"
       >
-        <app-cart-details [items]="store.cart()?.items ?? []" />
+        <app-cart-details
+          [items]="store.cart()?.items ?? []"
+          [busy]="store.loading()"
+          (increase)="increase($event)"
+          (decrease)="decrease($event)"
+          (remove)="remove($event)"
+        />
       </app-cart-layout>
     }
   `
@@ -39,5 +45,17 @@ export class PageCart implements OnInit {
 
   protected reload(): void {
     void this.store.load();
+  }
+
+  protected async increase(departureId: string): Promise<void> {
+    await this.store.increase(departureId);
+  }
+
+  protected async decrease(departureId: string): Promise<void> {
+    await this.store.decrease(departureId);
+  }
+
+  protected async remove(departureId: string): Promise<void> {
+    await this.store.remove(departureId);
   }
 }

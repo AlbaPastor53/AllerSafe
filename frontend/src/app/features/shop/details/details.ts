@@ -1,4 +1,9 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  input,
+  output
+} from '@angular/core';
 import { CartItem } from '../../../core/models/cart.model';
 import {
   Departure,
@@ -67,13 +72,62 @@ import {
               </div>
             </div>
 
-            <div class="flex items-center gap-3 sm:justify-end">
-              <span class="text-sm text-[#A99C8E]">
-                {{ formatPrice(item.departure.price) }} / plaza
-              </span>
-              <span class="font-semibold text-[#E0BD78]">
-                {{ formatPrice(item.quantity * item.departure.price) }}
-              </span>
+            <div
+              class="flex flex-col items-start gap-3 sm:items-end"
+            >
+              <div class="flex flex-wrap items-center gap-3">
+                <span class="text-sm text-[#A99C8E]">
+                  {{ formatPrice(item.departure.price) }} / plaza
+                </span>
+                <span class="font-semibold text-[#E0BD78]">
+                  {{ formatPrice(item.quantity * item.departure.price) }}
+                </span>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  class="button-secondary px-3 py-1 text-base leading-none"
+                  [disabled]="busy()"
+                  [attr.aria-label]="
+                    'Restar una reserva de ' + departureEventName(item.departure)
+                  "
+                  (click)="decrease.emit(item.departure._id)"
+                >
+                  −
+                </button>
+
+                <span
+                  class="min-w-8 text-center text-sm font-semibold text-[#F5F0E6]"
+                  [attr.aria-label]="'Reservas: ' + item.quantity"
+                >
+                  {{ item.quantity }}
+                </span>
+
+                <button
+                  type="button"
+                  class="button-secondary px-3 py-1 text-base leading-none"
+                  [disabled]="busy()"
+                  [attr.aria-label]="
+                    'Sumar una reserva de ' + departureEventName(item.departure)
+                  "
+                  (click)="increase.emit(item.departure._id)"
+                >
+                  +
+                </button>
+
+                <button
+                  type="button"
+                  class="button-danger px-3 py-1 text-xs"
+                  [disabled]="busy()"
+                  [attr.aria-label]="
+                    'Eliminar ' + departureEventName(item.departure) + ' del carrito'
+                  "
+                  (click)="remove.emit(item.departure._id)"
+                >
+                  Eliminar
+                </button>
+              </div>
             </div>
           </li>
         }
@@ -83,6 +137,11 @@ import {
 })
 export class Details {
   readonly items = input<CartItem[]>([]);
+  readonly busy = input(false);
+
+  readonly increase = output<string>();
+  readonly decrease = output<string>();
+  readonly remove = output<string>();
 
   protected readonly departureEventName = departureEventName;
   protected readonly formatDate = formatDate;

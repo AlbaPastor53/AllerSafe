@@ -77,14 +77,6 @@ export class UsersStore {
     return user;
   }
 
-  async remove(id: string): Promise<void> {
-    await firstValueFrom(this.service.remove(id));
-    this._users.update((items) => items.filter((item) => item._id !== id));
-    if (this._selectedUser()?._id === id) this._selectedUser.set(null);
-    this._error.set(null);
-    invalidateShopCatalog();
-  }
-
   patch(user: User): void {
     this._users.update((items) => {
       const exists = items.some((item) => item._id === user._id);

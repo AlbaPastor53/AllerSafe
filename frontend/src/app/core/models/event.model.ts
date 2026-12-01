@@ -73,18 +73,6 @@ export type EventSort =
   | 'name_asc'
   | 'name_desc';
 
-export interface EventSearchFilters {
-  search?: string;
-  category?: string[];
-  host?: string[];
-  location?: string[];
-  status?: EventStatus;
-  isActive?: boolean;
-  page?: number;
-  limit?: number;
-  sort?: EventSort;
-}
-
 export const STATUS_LABELS: Record<EventStatus, string> = {
   draft: 'Borrador',
   published: 'Publicado'

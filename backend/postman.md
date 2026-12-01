@@ -44,20 +44,26 @@ Headers:
 
 `Content-Type: application/json`
 
-Body:
+Body (campos obligatorios):
 
 ```json
 {
   "name": "Taller de cocina sin frutos secos",
   "description": "Aprende recetas seguras y técnicas para evitar contaminación cruzada.",
+  "host": "671234567890123456789001",
+  "categories": ["671234567890123456789002"],
+  "location": "671234567890123456789003",
+  "classNumber": 4,
   "date": "2026-12-20T17:00:00.000Z",
+  "time": "17:00",
   "price": 22,
-  "category": "alergias",
   "capacity": 15
 }
 ```
 
-El `slug` es opcional: si no se envía, se genera a partir de `name`.
+`host`, `categories` y `location` son ObjectId de 24 caracteres hexadecimales.
+Opcionales: `slug`, `is_active` y `status` (`draft` o `published`). Si no se envía
+`slug`, se genera a partir de `name`.
 
 ## 7. Actualizar evento
 
@@ -75,33 +81,33 @@ Body de ejemplo:
 
 Todos los campos del body son opcionales en la actualización.
 
-## 8. Activar
+## 8. Cambiar el estado de publicación
 
-**PATCH** `/events/:id/activate`
+**PATCH** `/events/:id/status`
 
-Cambia:
+Body:
 
-`isActive = true`
+```json
+{ "status": "published" }
+```
 
-## 9. Desactivar
+El valor permitido es `draft` o `published`. Este campo es distinto de
+`is_active`: para activar o desactivar un evento usa `PATCH /events/:id` con
+`{ "is_active": true }` o `{ "is_active": false }`.
 
-**PATCH** `/events/:id/deactivate`
+## 9. Restaurar un evento borrado
 
-Cambia:
+**PATCH** `/events/:id/restore`
 
-`isActive = false`
+Limpia `deleted_at` para que el evento vuelva a aparecer en el listado.
 
 ## 10. Soft delete
 
 **DELETE** `/events/:id`
 
-No elimina físicamente el documento.
-
-Establece:
-
-- `deleted_at` con la fecha actual
-- `isActive = false`
-- `status = cancelled`
+No elimina físicamente el documento: solo establece `deleted_at` con la fecha
+actual. Puedes verlo con `GET /events?includeDeleted=true` y recuperarlo con
+`PATCH /events/:id/restore`.
 
 ## Autenticación y perfil
 
@@ -136,6 +142,24 @@ Respuesta:
 
 La respuesta establece una cookie `HttpOnly`. En Postman, conserva la cookie
 para las siguientes peticiones; no copies el JWT a una cabecera.
+
+### Registro de cliente
+
+**POST** `/auth/register`
+
+Body:
+
+```json
+{
+  "name": "Cliente Demo",
+  "email": "cliente@allersafe.com",
+  "password": "AllerSafe123!"
+}
+```
+
+El campo `profile` es opcional. No se puede enviar `role`: el esquema rechaza
+campos extra y el servicio fuerza `role: "Client"`. La respuesta es
+`{ "success": true, "data": { "user": { ... } } }` y **no** inicia sesión.
 
 ### Sesión actual
 
@@ -173,6 +197,54 @@ Requiere autenticación. Solo acepta campos del perfil:
 
 No permite modificar `user_id`, `role`, `email` ni contraseña.
 
+## Carrito: versión e idempotencia
+
+Todas las peticiones del carrito requieren autenticación. Las mutaciones
+adicionalmente necesitan la cabecera:
+
+`Idempotency-Key: 5b9a4d1e-6f2c-4c8a-9d3b-1f0e7a2c5d84`
+
+Genera un UUID nuevo por acción y reutilízalo si repites la petición por un
+timeout. La versión se obtiene de `GET /cart` (`data.version`) y se envía en
+cada mutación.
+
+**POST** `/cart/items`
+
+```json
+{
+  "departure": "671234567890123456789012",
+  "version": 0
+}
+```
+
+**PATCH** `/cart/items/671234567890123456789012`
+
+```json
+{
+  "delta": -1,
+  "version": 1
+}
+```
+
+**DELETE** `/cart/items/671234567890123456789012?version=2`
+
+Sin body.
+
+Código de conflicto esperado si la versión está desactualizada:
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "CART_VERSION_CONFLICT",
+    "message": "El carrito ha cambiado. Vuelve a cargarlo y reintenta."
+  }
+}
+```
+
+Tras el conflicto, vuelve a `GET /cart` y repite la misma operación con la
+misma `Idempotency-Key` y la nueva versión.
+
 ## Flujo recomendado de prueba
 
 1. Ejecutar `npm install`.
@@ -183,10 +255,13 @@ No permite modificar `user_id`, `role`, `email` ni contraseña.
 6. Probar `GET /api/events`.
 7. Copiar un `_id` y probar `GET /api/events/:id`.
 8. Probar `GET /api/events/slug/:slug`.
-9. Probar `POST /api/events`.
-10. Probar `PATCH /activate` y `/deactivate`.
-11. Probar `DELETE`.
-12. Volver a probar `GET /api/events?includeDeleted=true`.
+9. Hacer login con una cuenta Admin; las mutaciones de catálogo la exigen.
+10. Probar `POST /api/events` con los campos obligatorios indicados arriba.
+11. Probar `PATCH /api/events/:id/status` con `{ "status": "published" }` y
+   `PATCH /api/events/:id` con `{ "is_active": false }`.
+12. Probar `DELETE /api/events/:id`, verlo con `?includeDeleted=true` y
+   recuperarlo con `PATCH /events/:id/restore`.
+13. Probar `POST /auth/register` con un email nuevo.
 
 ## Respuesta de error
 

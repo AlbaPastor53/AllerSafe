@@ -46,7 +46,4 @@ export class LocationsService {
       .pipe(map((response) => extractData(response)));
   }
 
-  remove(id: string): Observable<void> {
-    return this.api.delete<void>(`locations/${encodeURIComponent(id)}`);
-  }
 }

@@ -28,6 +28,14 @@ export const routes: Routes = [
               import('./features/events/events.routes').then((m) => m.EVENTS_ROUTES)
           },
           {
+            path: 'event-images',
+            canActivate: [adminGuard],
+            loadChildren: () =>
+              import('./features/event-images/event-images.routes').then(
+                (m) => m.EVENT_IMAGES_ROUTES
+              )
+          },
+          {
             path: 'departures',
             loadChildren: () =>
               import('./features/departures/departures.routes').then(

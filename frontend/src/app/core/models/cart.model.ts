@@ -13,6 +13,8 @@ export interface CartItem {
 export interface Cart {
   _id: string;
   user: string;
+  /** Versión optimista: se envía en cada mutación del carrito. */
+  version: number;
   total_products: number;
   total_price: number;
   items?: CartItem[];

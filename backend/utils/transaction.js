@@ -12,6 +12,9 @@ function isTransactionUnsupported(error) {
   );
 }
 
+// Toda operación que use este helper exige MongoDB en replica set (o mongos).
+// No hay fallback sin transacción: en standalone se pierde la atomicidad de
+// las mutaciones del carrito y de la idempotencia.
 async function withTransaction(work) {
   const session = await mongoose.startSession();
 
@@ -25,21 +28,11 @@ async function withTransaction(work) {
     return result;
   } catch (error) {
     if (isTransactionUnsupported(error)) {
-      // MongoDB standalone no soporta transacciones. En producción exigimos
-      // un replica set para no perder atomicidad.
-      if (process.env.NODE_ENV === "production") {
-        throw new AppError(
-          "La base de datos no soporta transacciones. Configura un replica set.",
-          500,
-          "TRANSACTIONS_UNAVAILABLE"
-        );
-      }
-
-      console.warn(
-        "[db] MongoDB standalone detectado: la operación se ejecuta sin transacción."
+      throw new AppError(
+        "La base de datos no soporta transacciones. Configura un replica set.",
+        500,
+        "TRANSACTIONS_UNAVAILABLE"
       );
-
-      return await work(null);
     }
 
     throw error;

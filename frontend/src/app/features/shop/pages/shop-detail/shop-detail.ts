@@ -288,11 +288,23 @@ import { ReviewSummary } from '../../components/review-summary/review-summary';
 
                     <button
                       type="button"
-                      class="button-primary"
-                      [disabled]="reservingId() === departure._id"
+                      [ngClass]="
+                        isReserved(departure._id)
+                          ? 'button-secondary'
+                          : 'button-primary'
+                      "
+                      [disabled]="
+                        reservingId() === departure._id ||
+                        isReserved(departure._id)
+                      "
+                      [attr.aria-label]="
+                        isReserved(departure._id)
+                          ? 'Ya guardada en el carrito'
+                          : 'Reservar salida'
+                      "
                       (click)="reserve(departure)"
                     >
-                      Reservar
+                      {{ isReserved(departure._id) ? 'Ya en el carrito' : 'Reservar' }}
                     </button>
                   </div>
                 </li>
@@ -400,6 +412,9 @@ export class ShopDetail {
   protected readonly reserveMessage = signal<string | null>(null);
   protected readonly reservingId = signal<string | null>(null);
 
+  protected readonly isReserved = (departureId: string): boolean =>
+    this.cartStore.isReserved(departureId);
+
   protected readonly faqs = signal<FaqItem[]>([]);
   protected readonly faqsLoading = signal(false);
   protected readonly faqsError = signal<string | null>(null);
@@ -481,6 +496,11 @@ export class ShopDetail {
       void this.router.navigate(['/login'], {
         queryParams: { returnUrl: this.router.url }
       });
+      return;
+    }
+
+    if (this.cartStore.isReserved(departure._id)) {
+      this.reserveMessage.set('Ya está guardada en el carrito.');
       return;
     }
 

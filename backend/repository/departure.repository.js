@@ -1,5 +1,9 @@
 const Departure = require("../models/departure.model");
 
+function withSession(options, session) {
+  return session ? { ...options, session } : options;
+}
+
 class DepartureRepository {
   async findAll({ eventId = null, includeDeleted = false } = {}) {
     const filter = {};
@@ -10,9 +14,9 @@ class DepartureRepository {
     return Departure.find(filter).sort({ start_datetime: 1 });
   }
 
-  async findById(id, { includeDeleted = false } = {}) {
+  async findById(id, { includeDeleted = false, session = null } = {}) {
     const filter = includeDeleted ? { _id: id } : { _id: id, deleted_at: null };
-    return Departure.findOne(filter);
+    return Departure.findOne(filter, null, withSession({}, session));
   }
 
   async findBySlug(slug, { includeDeleted = false } = {}) {
@@ -62,7 +66,7 @@ class DepartureRepository {
     );
   }
 
-  async reserveSpot(id) {
+  async reserveSpot(id, { session = null } = {}) {
     return Departure.findOneAndUpdate(
       {
         _id: id,
@@ -72,7 +76,15 @@ class DepartureRepository {
         $expr: { $lt: ["$booked_participants", "$capacity"] }
       },
       { $inc: { booked_participants: 1 } },
-      { new: true, runValidators: true }
+      withSession({ new: true, runValidators: true }, session)
+    );
+  }
+
+  async releaseSpot(id, quantity = 1, { session = null } = {}) {
+    return Departure.findOneAndUpdate(
+      { _id: id, booked_participants: { $gte: quantity } },
+      { $inc: { booked_participants: -quantity } },
+      withSession({ new: true, runValidators: true }, session)
     );
   }
 }

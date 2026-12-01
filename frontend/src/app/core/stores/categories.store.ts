@@ -59,13 +59,6 @@ export class CategoriesStore {
     return category;
   }
 
-  async remove(id: string): Promise<void> {
-    await firstValueFrom(this.service.remove(id));
-    this._categories.update((items) => items.filter((item) => item._id !== id));
-    this._error.set(null);
-    invalidateShopCatalog();
-  }
-
   patch(category: Category): void {
     this._categories.update((items) =>
       items.map((item) => (item._id === category._id ? category : item))

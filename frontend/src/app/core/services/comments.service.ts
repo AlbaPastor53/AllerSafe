@@ -46,14 +46,4 @@ export class CommentsService {
       .post<ApiResponse<Comment>>('comments', payload)
       .pipe(map((response) => extractData(response)));
   }
-
-  update(id: string, payload: Partial<CommentPayload>): Observable<Comment> {
-    return this.api
-      .patch<ApiResponse<Comment>>(`comments/${encodeURIComponent(id)}`, payload)
-      .pipe(map((response) => extractData(response)));
-  }
-
-  remove(id: string): Observable<void> {
-    return this.api.delete<void>(`comments/${encodeURIComponent(id)}`);
-  }
 }

@@ -16,23 +16,6 @@ class ProfileRepository {
     return query;
   }
 
-  async create(data, { session = null } = {}) {
-    if (session) {
-      const [profile] = await Profile.create([data], { session });
-      return profile;
-    }
-
-    return Profile.create(data);
-  }
-
-  async updateByUserId(userId, data, { session = null } = {}) {
-    return Profile.findOneAndUpdate(
-      { user_id: userId, deleted_at: null },
-      data,
-      withSession({ new: true, runValidators: true }, session)
-    );
-  }
-
   async upsertByUserId(userId, data, { session = null } = {}) {
     const { user_id: _ignoredUserId, ...profileData } = data;
 

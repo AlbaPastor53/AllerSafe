@@ -117,6 +117,9 @@ import {
                 @if (recoveryNotice()) {
                   <p class="alert alert-info" role="status">{{ recoveryNotice() }}</p>
                 }
+                @if (loginNotice()) {
+                  <p class="alert alert-info" role="status">{{ loginNotice() }}</p>
+                }
 
                 <form [formGroup]="form" (ngSubmit)="onSubmit()">
                   <div class="field">
@@ -362,8 +365,8 @@ import {
                     }
                   </div>
 
-                  <button type="submit" class="submit-btn">
-                    Crear cuenta
+                  <button type="submit" class="submit-btn" [disabled]="registering()">
+                    {{ registering() ? 'Creando cuenta...' : 'Crear cuenta' }}
                   </button>
                 </form>
 
@@ -388,6 +391,7 @@ export class Login {
   private readonly route = inject(ActivatedRoute);
 
   protected readonly submitting = signal(false);
+  protected readonly registering = signal(false);
   protected readonly error = signal<string | null>(null);
 
   protected readonly activeTab = signal<'login' | 'register'>('login');
@@ -396,6 +400,7 @@ export class Login {
   protected readonly showConfirmPassword = signal(false);
   protected readonly remember = signal(false);
   protected readonly recoveryNotice = signal<string | null>(null);
+  protected readonly loginNotice = signal<string | null>(null);
   protected readonly registerNotice = signal<string | null>(null);
 
   private readonly passwordsMatch: ValidatorFn = (
@@ -426,6 +431,7 @@ export class Login {
   protected setTab(tab: 'login' | 'register'): void {
     this.activeTab.set(tab);
     this.recoveryNotice.set(null);
+    this.loginNotice.set(null);
     this.registerNotice.set(null);
   }
 
@@ -435,7 +441,9 @@ export class Login {
     );
   }
 
-  protected onRegisterSubmit(): void {
+  protected async onRegisterSubmit(): Promise<void> {
+    if (this.registering()) return;
+
     this.registerNotice.set(null);
 
     if (this.registerForm.invalid) {
@@ -443,9 +451,36 @@ export class Login {
       return;
     }
 
-    this.registerNotice.set(
-      'El registro aún no está disponible. Contacta con el administrador de AllerSafe.'
-    );
+    this.registering.set(true);
+
+    // confirmPassword solo valida en la UI: el schema de registro es .strict().
+    const { name, email, password } = this.registerForm.getRawValue();
+
+    try {
+      await firstValueFrom(
+        this.auth.register({
+          name: name.trim(),
+          email: email.trim(),
+          password
+        })
+      );
+
+      this.registerForm.reset();
+      this.setTab('login');
+      this.loginNotice.set('Cuenta creada correctamente');
+    } catch (error) {
+      if (isHttpError(error)) {
+        this.registerNotice.set(
+          error.error?.error?.message ??
+            'No se ha podido crear la cuenta. Inténtalo de nuevo.'
+        );
+      } else {
+        this.registerNotice.set('La respuesta del servidor no es válida. Inténtalo de nuevo.');
+        showUnexpectedError(error);
+      }
+    } finally {
+      this.registering.set(false);
+    }
   }
 
   protected showError(controlName: 'email' | 'password'): boolean {

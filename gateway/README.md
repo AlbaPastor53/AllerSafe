@@ -49,5 +49,9 @@ npm run dev
 | `/api/health` | `BACKEND_URL/api/health` |
 | `/health` | Comprueba ambos servicios y devuelve su estado |
 
+`/api/reviews/*` no se redirige a la API de IA: cae en el backend principal.
+El análisis de opiniones (`POST /api/reviews/analyze` en la API IA) lo llama el
+backend directamente, no el navegador a través del gateway.
+
 Las cookies `HttpOnly` se reenvían sin reescribir su dominio ni su `path`, por lo
 que el login sigue funcionando igual que antes.

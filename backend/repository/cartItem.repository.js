@@ -1,8 +1,16 @@
 const CartItem = require("../models/cartItem.model");
 
+function withSession(options, session) {
+  return session ? { ...options, session } : options;
+}
+
 class CartItemRepository {
-  async findByCartAndDeparture(cartId, departureId) {
-    return CartItem.findOne({ cart: cartId, departure: departureId });
+  async findByCartAndDeparture(cartId, departureId, { session = null } = {}) {
+    return CartItem.findOne(
+      { cart: cartId, departure: departureId },
+      null,
+      withSession({}, session)
+    );
   }
 
   async create(data, { session = null } = {}) {
@@ -15,14 +23,25 @@ class CartItemRepository {
   }
 
   async incrementQuantity(id, { session = null } = {}) {
-    const options = session
-      ? { new: true, runValidators: true, session }
-      : { new: true, runValidators: true };
-
     return CartItem.findOneAndUpdate(
       { _id: id },
       { $inc: { quantity: 1 } },
-      options
+      withSession({ new: true, runValidators: true }, session)
+    );
+  }
+
+  async decrementQuantity(id, { session = null } = {}) {
+    return CartItem.findOneAndUpdate(
+      { _id: id, quantity: { $gt: 1 } },
+      { $inc: { quantity: -1 } },
+      withSession({ new: true, runValidators: true }, session)
+    );
+  }
+
+  async deleteById(id, { session = null } = {}) {
+    return CartItem.findOneAndDelete(
+      { _id: id },
+      withSession({}, session)
     );
   }
 }

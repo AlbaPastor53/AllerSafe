@@ -1,5 +1,27 @@
 const mongoose = require("mongoose");
 
+const Cart = require("../models/cart.model");
+const CartItem = require("../models/cartItem.model");
+const Departure = require("../models/departure.model");
+const IdempotencyKey = require("../models/idempotencyKey.model");
+
+// El carrito y la idempotencia dependen de índices únicos. Se crean antes de
+// aceptar peticiones para que ninguna transacción empiece con el esquema a
+// medio sincronizar.
+const MODELS_WITH_INDEXES = [
+  ["Cart", Cart],
+  ["CartItem", CartItem],
+  ["Departure", Departure],
+  ["IdempotencyKey", IdempotencyKey]
+];
+
+async function syncIndexes() {
+  for (const [name, Model] of MODELS_WITH_INDEXES) {
+    await Model.syncIndexes();
+    console.log(`Índices sincronizados: ${name}`);
+  }
+}
+
 async function connectDB() {
   const uri = process.env.MONGODB_URI;
   if (!uri) {
@@ -7,6 +29,8 @@ async function connectDB() {
   }
 
   await mongoose.connect(uri);
+  await syncIndexes();
+
   console.log("MongoDB conectado");
 }
 

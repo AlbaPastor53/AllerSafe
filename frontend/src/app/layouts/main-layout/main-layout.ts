@@ -81,11 +81,10 @@ import { UserMenu } from '../../shared/components/user-menu/user-menu';
                     <circle cx="18" cy="20" r="1" />
                     <path d="M2 3h2l2.4 11.2a2 2 0 0 0 2 1.6h8.3a2 2 0 0 0 2-1.6L21 7H6" />
                   </svg>
-                  <span class="hidden sm:inline">Carrito</span>
                   <span
                     class="grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1 text-xs font-semibold text-gray-950"
                   >
-                    {{ cart.totalProducts() }}
+                    {{ cart.departureCount() }}
                   </span>
                 </a>
               }

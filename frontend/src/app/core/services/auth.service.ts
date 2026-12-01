@@ -23,7 +23,9 @@ import {
   AuthUser,
   LoginCredentials,
   LoginData,
-  LoginResponse
+  LoginResponse,
+  RegisterCredentials,
+  RegisterResponse
 } from '../models/auth.model';
 
 // El access dura 1 h; se renueva 10 min antes para no perder la ventana.
@@ -55,15 +57,22 @@ export class AuthService {
 
   login(credentials: LoginCredentials): Observable<AuthUser> {
     return this.api.post<LoginResponse>('auth/login', credentials).pipe(
-      map((response) => this.extractLoginData(response)),
+      map((response) => this.extractAuthData(response)),
       tap(({ user }) => this.setSession(user)),
       map(({ user }) => user)
     );
   }
 
+  // El registro NO inicia sesión: el usuario vuelve al login y entra después.
+  register(data: RegisterCredentials): Observable<AuthUser> {
+    return this.api.post<RegisterResponse>('auth/register', data).pipe(
+      map((response) => this.extractAuthData(response).user)
+    );
+  }
+
   refresh(): Observable<AuthUser> {
     return this.api.post<LoginResponse>('auth/refresh', {}).pipe(
-      map((response) => this.extractLoginData(response).user),
+      map((response) => this.extractAuthData(response).user),
       tap((user) => this.setSession(user))
     );
   }
@@ -83,7 +92,7 @@ export class AuthService {
     );
   }
 
-  private extractLoginData(response: LoginResponse | null | undefined): LoginData {
+  private extractAuthData(response: LoginResponse | null | undefined): LoginData {
     const data = response?.data;
 
     if (!data?.user) {

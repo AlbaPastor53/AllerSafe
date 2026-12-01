@@ -46,7 +46,4 @@ export class HostsService {
       .pipe(map((response) => extractData(response)));
   }
 
-  remove(id: string): Observable<void> {
-    return this.api.delete<void>(`hosts/${encodeURIComponent(id)}`);
-  }
 }

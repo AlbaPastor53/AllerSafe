@@ -59,13 +59,6 @@ export class HostsStore {
     return host;
   }
 
-  async remove(id: string): Promise<void> {
-    await firstValueFrom(this.service.remove(id));
-    this._hosts.update((items) => items.filter((item) => item._id !== id));
-    this._error.set(null);
-    invalidateShopCatalog();
-  }
-
   patch(host: Host): void {
     this._hosts.update((items) =>
       items.map((item) => (item._id === host._id ? host : item))

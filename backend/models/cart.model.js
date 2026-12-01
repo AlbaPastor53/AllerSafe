@@ -7,6 +7,14 @@ const cartSchema = new mongoose.Schema(
       ref: "User",
       required: true
     },
+    // Control de concurrencia optimista: cada mutación del carrito exige la
+    // versión que tiene el cliente y la incrementa de forma atómica (CAS).
+    // Se mantiene versionKey: false para no tener también el __v de Mongoose.
+    version: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
     total_products: {
       type: Number,
       default: 0,

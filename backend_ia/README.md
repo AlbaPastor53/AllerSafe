@@ -37,6 +37,12 @@ falta `GROQ_API_KEY`.
 
 - `GET /api/health`
 - `POST /api/chatbot/message`
+- `POST /api/faq/generate` (genera preguntas frecuentes a partir del contexto de un evento)
+- `POST /api/reviews/analyze` (analiza comentarios; lo llama el backend principal)
+
+A través del gateway (`http://localhost:4000/api`) se pueden usar `/chatbot/*` y
+`/faq/*`. `/reviews/analyze` no está enrutado por el gateway: el backend lo
+llama directamente en `http://127.0.0.1:3001/api`.
 
 Ejemplo de petición:
 

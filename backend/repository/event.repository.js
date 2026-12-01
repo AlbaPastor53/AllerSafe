@@ -1,11 +1,6 @@
 const Event = require("../models/event.model");
 
 class EventRepository {
-  async findAll({ includeDeleted = false } = {}) {
-    const filter = includeDeleted ? {} : { deleted_at: null };
-    return Event.find(filter).sort({ date: 1 });
-  }
-
   async search({ filter = {}, sort = { date: 1, _id: 1 }, skip = 0, limit = 0 } = {}) {
     const query = Event.find(filter).sort(sort);
 
