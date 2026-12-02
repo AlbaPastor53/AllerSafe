@@ -11,11 +11,6 @@ const eventBodySchema = z.object({
   categories: z.array(objectId).min(1, "Debe asignar al menos una categoría"),
   location: objectId,
   classNumber: z.coerce.number().int().min(1, "classNumber debe ser mayor o igual a 1"),
-  date: z.coerce.date(),
-  time: z
-    .string()
-    .trim()
-    .regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "time debe tener formato HH:mm"),
   price: z.coerce.number().min(0),
   capacity: z.coerce.number().int().min(1),
   is_active: z.boolean().optional(),
@@ -66,7 +61,7 @@ const querySchema = z.object({
   page: z.coerce.number().int().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(48).optional(),
   sort: z
-    .enum(["date_asc", "date_desc", "price_asc", "price_desc", "name_asc", "name_desc"])
+    .enum(["price_asc", "price_desc", "name_asc", "name_desc"])
     .optional()
 });
 

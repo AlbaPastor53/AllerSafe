@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { STATUS_LABELS, Event, categoryNames } from '../../../../core/models/event.model';
-import { formatDate, formatPrice } from '../../../../shared/utils/format.util';
+import { formatPrice } from '../../../../shared/utils/format.util';
 
 @Component({
     selector: 'app-event-row',
@@ -41,16 +41,6 @@ import { formatDate, formatPrice } from '../../../../shared/utils/format.util';
 
             <div class="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:min-w-56">
                 <div>
-                    <p class="text-xs text-[#8E7F6F]">Fecha</p>
-                    <strong>{{ formatDate(event().date) }}</strong>
-                </div>
-
-                <div>
-                    <p class="text-xs text-[#8E7F6F]">Hora</p>
-                    <strong>{{ event().time || '-' }}</strong>
-                </div>
-
-                <div>
                     <p class="text-xs text-[#8E7F6F]">Precio</p>
                     <strong>{{ formatPrice(event().price) }}</strong>
                 </div>
@@ -81,7 +71,6 @@ export class EventRow {
     remove = output<Event>();
     toggleStatus = output<Event>();
 
-    protected readonly formatDate = formatDate;
     protected readonly formatPrice = formatPrice;
 
     protected readonly coverImage = computed(() => {

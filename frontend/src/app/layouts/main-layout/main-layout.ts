@@ -24,12 +24,16 @@ import { UserMenu } from '../../shared/components/user-menu/user-menu';
   template: `
     <div class="min-h-screen bg-[#17130F] text-[#F5F0E6]">
       <app-sidebar
+        [(width)]="sidebarWidth"
         [open]="menuOpen()"
         [isAuthenticated]="isAuthenticated()"
         (close)="menuOpen.set(false)"
       />
 
-      <div class="flex min-h-screen flex-col lg:pl-64">
+      <div
+        class="flex min-h-screen flex-col lg:pl-[var(--sidebar-width,16rem)]"
+        [style.--sidebar-width]="sidebarWidth() + 'px'"
+      >
         <header class="sticky top-0 z-30 border-b border-[#4A3827] bg-[#17130F]/95 backdrop-blur">
           <div class="flex h-16 items-center gap-4 px-4 sm:px-6 lg:px-8">
             <button
@@ -108,6 +112,7 @@ export class MainLayout {
   private readonly router = inject(Router);
 
   protected readonly menuOpen = signal(false);
+  protected readonly sidebarWidth = signal(256);
   protected readonly user = this.auth.user;
   protected readonly isAuthenticated = this.auth.isAuthenticated;
 

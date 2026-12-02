@@ -14,8 +14,6 @@ export interface Event {
   categories: Category[];
   location?: Location | string;
   classNumber: number;
-  date: string;
-  time: string;
   price: number;
   capacity: number;
   status: EventStatus;
@@ -35,8 +33,6 @@ export interface EventSummary {
   is_active: boolean;
   categories?: Category[];
   location?: Location | string;
-  date?: string;
-  time?: string;
   price?: number;
   capacity?: number;
   images?: EventImage[];
@@ -49,8 +45,6 @@ export interface EventPayload {
   categories: string[];
   location: string;
   classNumber: number;
-  date: string;
-  time: string;
   price: number;
   capacity: number;
   slug?: string;
@@ -66,8 +60,6 @@ export interface EventFilters {
 }
 
 export type EventSort =
-  | 'date_asc'
-  | 'date_desc'
   | 'price_asc'
   | 'price_desc'
   | 'name_asc'

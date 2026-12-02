@@ -33,8 +33,6 @@ const HOST_POPULATE = {
 };
 
 const SORT_MAP = {
-  date_asc: { date: 1, _id: 1 },
-  date_desc: { date: -1, _id: 1 },
   price_asc: { price: 1, _id: 1 },
   price_desc: { price: -1, _id: 1 },
   name_asc: { name: 1, _id: 1 },
@@ -50,7 +48,7 @@ class ShopService {
     const [events, categories, hosts, locations] = await Promise.all([
       shopRepository.searchEvents({
         filter: await this.buildEventFilter({}),
-        sort: SORT_MAP.date_asc,
+        sort: SORT_MAP.name_asc,
         skip: 0,
         limit: eventsLimit
       }),
@@ -93,7 +91,7 @@ class ShopService {
     location = [],
     minPrice = undefined,
     maxPrice = undefined,
-    sort = "date_asc",
+    sort = "name_asc",
     limit = 4,
     offset = 0
   } = {}) {
@@ -109,7 +107,7 @@ class ShopService {
     const safeLimit = Number(limit) > 0 ? Math.floor(Number(limit)) : 4;
     const safeOffset =
       Number(offset) > 0 ? Math.floor(Number(offset)) : 0;
-    const sortSpec = SORT_MAP[sort] ?? SORT_MAP.date_asc;
+    const sortSpec = SORT_MAP[sort] ?? SORT_MAP.name_asc;
 
     const [events, total] = await Promise.all([
       shopRepository.searchEvents({

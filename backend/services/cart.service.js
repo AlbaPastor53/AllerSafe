@@ -10,7 +10,7 @@ const CART_ITEMS_POPULATE = {
     select: "start_datetime end_datetime price capacity booked_participants status",
     populate: {
       path: "event",
-      select: "name slug date time",
+      select: "name slug",
       populate: {
         path: "images",
         select: "url alt isCover position"

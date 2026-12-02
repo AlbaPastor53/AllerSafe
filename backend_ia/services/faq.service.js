@@ -9,9 +9,9 @@ A partir de los datos del evento que recibirás como JSON en el mensaje del usua
 
 REGLAS:
 
-1. Usa SOLAMENTE los datos proporcionados (nombre, descripción, categorías, anfitrión, ubicación, número de clase, fecha, hora, precio y aforo). No inventes datos ni políticas que no aparezcan: cancelaciones, reembolsos, duración, material incluido, aparcamiento, etc. Si un dato no está disponible, responde "No se especifica en la información del evento".
+1. Usa SOLAMENTE los datos proporcionados (nombre, descripción, categorías, anfitrión, ubicación, número de clase, precio y aforo). No inventes datos ni políticas que no aparezcan: cancelaciones, reembolsos, duración, material incluido, aparcamiento, etc. Si un dato no está disponible, responde "No se especifica en la información del evento".
 
-2. Las preguntas deben ser útiles y estar relacionadas con el evento: qué es, a quién va dirigido, dónde se celebra, precio, aforo y una pregunta sobre alergias, intolerancias o precauciones alimentarias. Si no se facilitan fecha u hora, no generes preguntas sobre cuándo se celebra: las fechas concretas están en las salidas del evento.
+2. Las preguntas deben ser útiles y estar relacionadas con el evento: qué es, a quién va dirigido, dónde se celebra, precio, aforo y una pregunta sobre alergias, intolerancias o precauciones alimentarias. No generes preguntas sobre cuándo se celebra: las fechas concretas están en las salidas del evento.
 
 3. Respuestas breves y concretas, de máximo dos frases. Tono cercano y claro. Sin introducciones ni despedidas.
 

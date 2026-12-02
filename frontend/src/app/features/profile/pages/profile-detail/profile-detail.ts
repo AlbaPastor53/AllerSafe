@@ -7,6 +7,7 @@ import {
   signal
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Profile, ProfilePayload } from '../../../../core/models/profile.model';
 import { AuthService } from '../../../../core/services/auth.service';
@@ -24,7 +25,7 @@ const AVATAR_QUALITY = 0.85;
   selector: 'app-profile-detail',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, SkeletonLoader, ErrorState],
+  imports: [ReactiveFormsModule, RouterLink, SkeletonLoader, ErrorState],
   template: `
     <section class="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
       <div class="mb-6 flex items-center gap-4">
@@ -50,6 +51,10 @@ const AVATAR_QUALITY = 0.85;
             {{ user()?.name }} · {{ user()?.email }}
           </p>
         </div>
+
+        <a routerLink="/profile/reservations" class="button-secondary ml-auto">
+          Mis reservas
+        </a>
       </div>
 
       @if (loading()) {

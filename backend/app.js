@@ -15,6 +15,9 @@ const hostRoutes = require("./routes/host.routes");
 const departureRoutes = require("./routes/departure.routes");
 const shopRoutes = require("./routes/shop.routes");
 const cartRoutes = require("./routes/cart.routes");
+const checkoutRoutes = require("./routes/checkout.routes");
+const orderRoutes = require("./routes/order.routes");
+const bookingRoutes = require("./routes/booking.routes");
 const commentRoutes = require("./routes/comment.routes");
 const errorHandler = require("./middlewares/errorHandler");
 const { authentication } = require("./middlewares/authentication");
@@ -53,6 +56,9 @@ app.get("/api/health", (req, res) => {
 
 app.use("/api/profile", authentication, profileRoutes);
 app.use("/api/cart", authentication, cartRoutes);
+app.use("/api/checkout", authentication, checkoutRoutes);
+app.use("/api/orders", authentication, orderRoutes);
+app.use("/api/bookings", authentication, bookingRoutes);
 app.use("/api/users", authentication, admin, userRoutes);
 app.use("/api/events", adminOnlyMutations, eventRoutes);
 app.use("/api/categories", adminOnlyMutations, categoryRoutes);

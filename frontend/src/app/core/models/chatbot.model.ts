@@ -22,8 +22,6 @@ export interface FaqEventContext {
   host: string;
   location: string;
   classNumber: number;
-  date: string;
-  time: string;
   price: number;
   capacity: number;
 }

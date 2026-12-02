@@ -37,8 +37,6 @@ const shopEventsQuerySchema = z
     maxPrice: optionalPrice,
     sort: z
       .enum([
-        "date_asc",
-        "date_desc",
         "price_asc",
         "price_desc",
         "name_asc",

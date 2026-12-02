@@ -7,7 +7,7 @@ const User = require("../models/user.model");
 class ShopRepository {
   async searchEvents({
     filter = {},
-    sort = { date: 1, _id: 1 },
+    sort = { name: 1, _id: 1 },
     skip = 0,
     limit = 0
   } = {}) {

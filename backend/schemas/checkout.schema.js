@@ -1,0 +1,35 @@
+const { z } = require("zod");
+
+const objectIdRegex = /^[0-9a-fA-F]{24}$/;
+const objectId = z.string().regex(objectIdRegex, "Debe ser un ObjectId válido");
+
+const participantSchema = z
+  .object({
+    departure: objectId,
+    first_name: z.string().trim().min(1, "El nombre es obligatorio").max(80),
+    last_name: z.string().trim().max(80).default(""),
+    allergies: z
+      .array(z.string().trim().min(1).max(80))
+      .max(30, "No se pueden indicar más de 30 alergias")
+      .default([]),
+    dietary_restrictions: z
+      .array(z.string().trim().min(1).max(80))
+      .max(30, "No se pueden indicar más de 30 restricciones")
+      .default([]),
+    notes: z.string().trim().max(500).default("")
+  })
+  .strict();
+
+const checkoutBodySchema = z
+  .object({
+    version: z.number().int().nonnegative("Debe ser una versión válida").optional(),
+    participants: z
+      .array(participantSchema)
+      .min(1, "Debes indicar al menos un participante")
+      .max(100, "No se pueden reservar más de 100 plazas de una vez")
+  })
+  .strict();
+
+module.exports = {
+  checkoutBodySchema
+};

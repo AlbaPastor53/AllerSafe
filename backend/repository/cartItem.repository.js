@@ -44,6 +44,10 @@ class CartItemRepository {
       withSession({}, session)
     );
   }
+
+  async deleteByCart(cartId, { session = null } = {}) {
+    return CartItem.deleteMany({ cart: cartId }, withSession({}, session));
+  }
 }
 
 module.exports = new CartItemRepository();

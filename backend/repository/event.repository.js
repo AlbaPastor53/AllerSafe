@@ -1,7 +1,7 @@
 const Event = require("../models/event.model");
 
 class EventRepository {
-  async search({ filter = {}, sort = { date: 1, _id: 1 }, skip = 0, limit = 0 } = {}) {
+  async search({ filter = {}, sort = { name: 1, _id: 1 }, skip = 0, limit = 0 } = {}) {
     const query = Event.find(filter).sort(sort);
 
     if (skip > 0) query.skip(skip);

@@ -17,7 +17,10 @@ import { formatPrice } from '../../../shared/utils/format.util';
           <h1 class="mt-2 text-3xl font-semibold">Tus reservas</h1>
         </div>
 
-        <a routerLink="/shop" class="button-secondary">Seguir explorando</a>
+        <div class="flex flex-wrap gap-2">
+          <a routerLink="/shop" class="button-secondary">Seguir explorando</a>
+          <a routerLink="/checkout" class="button-primary">Ir al checkout</a>
+        </div>
       </div>
 
       <div class="rounded-2xl border border-[#4A3827] bg-[#24170F] p-6">

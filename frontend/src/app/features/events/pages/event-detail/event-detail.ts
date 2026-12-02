@@ -229,31 +229,11 @@ import { CommentsService } from '../../../../core/services/comments.service';
 
                             <div>
                                 <dt class="text-sm text-[#A99C8E]">
-                                    Fecha
-                                </dt>
-
-                                <dd class="mt-1 font-semibold text-[#F5F0E6]">
-                                    {{formatDate(event()!.date)}}
-                                </dd>
-                            </div>
-
-                            <div>
-                                <dt class="text-sm text-[#A99C8E]">
                                     Precio
                                 </dt>
 
                                 <dd class="mt-1 font-semibold text-[#F5F0E6]">
                                     {{formatPrice(event()!.price)}}
-                                </dd>
-                            </div>
-
-                            <div>
-                                <dt class="text-sm text-[#A99C8E]">
-                                    Hora
-                                </dt>
-
-                                <dd class="mt-1 font-semibold text-[#F5F0E6]">
-                                    {{event()!.time || '-'}}
                                 </dd>
                             </div>
 

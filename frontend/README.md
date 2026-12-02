@@ -101,7 +101,7 @@ Flujo de datos: página → store → servicio → `ApiService` → `HttpClient`
 
 ## Campos y API de eventos
 
-El formulario utiliza los campos admitidos por el backend: `name`, `slug` (opcional), `description`, `host`, `categories`, `location`, `classNumber`, `date`, `time` (HH:mm), `price`, `capacity`, `is_active` (opcional) y `status` (`draft` o `published`, opcional).
+El formulario utiliza los campos admitidos por el backend: `name`, `slug` (opcional), `description`, `host`, `categories`, `location`, `classNumber`, `price`, `capacity`, `is_active` (opcional) y `status` (`draft` o `published`, opcional). La fecha y hora se gestionan en las salidas (`departures`) del evento.
 
 `is_active` y `status` son dos ejes independientes: el primero se envía con `PATCH /events/:id` y el segundo con `PATCH /events/:id/status`. El backend hace borrado lógico (`DELETE /events/:id`) y ofrece `PATCH /events/:id/restore` para recuperar el evento.
 

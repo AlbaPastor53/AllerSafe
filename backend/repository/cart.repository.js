@@ -74,6 +74,21 @@ class CartRepository {
       withSession({ new: true, runValidators: true }, session)
     );
   }
+
+  /**
+   * Vacía el carrito tras el checkout. La versión se incrementa para que un
+   * cliente con una copia antigua del carrito no pueda seguir mutándolo.
+   */
+  async reset(id, { session = null } = {}) {
+    return Cart.findOneAndUpdate(
+      { _id: id },
+      {
+        $inc: { version: 1 },
+        $set: { total_products: 0, total_price: 0 }
+      },
+      withSession({ new: true, runValidators: true }, session)
+    );
+  }
 }
 
 module.exports = new CartRepository();

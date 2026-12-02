@@ -7,8 +7,6 @@ const faqEventSchema = z.object({
   host: z.string().trim().max(200).default(""),
   location: z.string().trim().max(200).default(""),
   classNumber: z.number().int().nonnegative().optional(),
-  date: z.string().trim().max(50).default(""),
-  time: z.string().trim().max(50).default(""),
   price: z.number().nonnegative().optional(),
   capacity: z.number().int().nonnegative().optional()
 });

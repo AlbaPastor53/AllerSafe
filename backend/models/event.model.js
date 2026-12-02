@@ -54,16 +54,6 @@ const eventSchema = new mongoose.Schema(
       required: true,
       min: 1
     },
-    date: {
-      type: Date,
-      required: true
-    },
-    time: {
-      type: String,
-      required: true,
-      trim: true,
-      match: [/^([01]\d|2[0-3]):([0-5]\d)$/, "El campo time debe tener formato HH:mm"]
-    },
     price: {
       type: Number,
       required: true,
@@ -105,10 +95,10 @@ const eventSchema = new mongoose.Schema(
 );
 
 eventSchema.index({ slug: 1 }, { unique: true });
-eventSchema.index({ deleted_at: 1, status: 1, is_active: 1, date: 1, _id: 1 });
-eventSchema.index({ categories: 1, deleted_at: 1, date: 1 });
-eventSchema.index({ host: 1, deleted_at: 1, date: 1 });
-eventSchema.index({ location: 1, deleted_at: 1, date: 1 });
+eventSchema.index({ deleted_at: 1, status: 1, is_active: 1, name: 1, _id: 1 });
+eventSchema.index({ categories: 1, deleted_at: 1, name: 1, _id: 1 });
+eventSchema.index({ host: 1, deleted_at: 1, name: 1, _id: 1 });
+eventSchema.index({ location: 1, deleted_at: 1, name: 1, _id: 1 });
 eventSchema.index({ name: 1 });
 
 eventSchema.pre("save", function (next) {

@@ -1,0 +1,70 @@
+import type { Booking } from './booking.model';
+
+export type OrderStatus = 'pending' | 'paid' | 'cancelled' | 'refunded';
+export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded';
+
+export interface OrderItem {
+  _id: string;
+  order_id: string;
+  event: string;
+  event_name: string;
+  event_slug: string;
+  departure: string;
+  start_datetime: string;
+  end_datetime: string;
+  unit_price: number;
+  quantity: number;
+  line_total: number;
+  created_at?: string;
+}
+
+export interface Payment {
+  _id: string;
+  order_id: string;
+  user_id: string;
+  amount: number;
+  status: PaymentStatus;
+  method: string;
+  reference?: string;
+  created_at?: string;
+}
+
+export interface Order {
+  _id: string;
+  user_id: string;
+  amount: number;
+  status: OrderStatus;
+  created_at?: string;
+  updated_at?: string;
+  items?: OrderItem[];
+  payment?: Payment | null;
+  bookings?: Booking[];
+}
+
+export interface CheckoutParticipant {
+  departure: string;
+  first_name: string;
+  last_name: string;
+  allergies: string[];
+  dietary_restrictions: string[];
+  notes: string;
+}
+
+export interface CheckoutPayload {
+  version?: number;
+  participants: CheckoutParticipant[];
+}
+
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  pending: 'Pendiente',
+  paid: 'Pagado',
+  cancelled: 'Cancelado',
+  refunded: 'Reembolsado'
+};
+
+export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
+  pending: 'Pendiente',
+  paid: 'Pagado',
+  failed: 'Fallido',
+  refunded: 'Reembolsado'
+};

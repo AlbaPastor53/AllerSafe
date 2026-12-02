@@ -6,7 +6,7 @@ const { buildUniqueSlug } = require("./utils/slug");
 const DEPARTURE_POPULATE = [
   {
     path: "event",
-    select: "name slug description status is_active date time price capacity categories location",
+    select: "name slug description status is_active price capacity categories location",
     populate: [
       { path: "categories", select: "name slug image_url status is_active" },
       { path: "location", select: "name address slug image_url status is_active" }

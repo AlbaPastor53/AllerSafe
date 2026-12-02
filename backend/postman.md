@@ -54,8 +54,6 @@ Body (campos obligatorios):
   "categories": ["671234567890123456789002"],
   "location": "671234567890123456789003",
   "classNumber": 4,
-  "date": "2026-12-20T17:00:00.000Z",
-  "time": "17:00",
   "price": 22,
   "capacity": 15
 }

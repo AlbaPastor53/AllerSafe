@@ -22,8 +22,6 @@ const EVENT_POPULATE = [
 ];
 
 const SORT_MAP = {
-  date_asc: { date: 1, _id: 1 },
-  date_desc: { date: -1, _id: 1 },
   price_asc: { price: 1, _id: 1 },
   price_desc: { price: -1, _id: 1 },
   name_asc: { name: 1, _id: 1 },
@@ -45,7 +43,7 @@ class EventService {
     is_active: isActive = undefined,
     page = 1,
     limit = 0,
-    sort = "date_asc"
+    sort = "name_asc"
   } = {}) {
     const filter = {};
 
@@ -61,7 +59,7 @@ class EventService {
     const safePage = Math.max(1, Number(page) || 1);
     const safeLimit = paginated ? Number(limit) : 0;
     const skip = paginated ? (safePage - 1) * safeLimit : 0;
-    const sortSpec = SORT_MAP[sort] ?? SORT_MAP.date_asc;
+    const sortSpec = SORT_MAP[sort] ?? SORT_MAP.name_asc;
 
     const [events, total] = await Promise.all([
       eventRepository.search({

@@ -62,15 +62,13 @@ export const SHOP_OVERVIEW_LIMIT = 8;
 export const SHOP_PRICE_MIN = 0;
 export const SHOP_PRICE_MAX = 60;
 export const SHOP_PRICE_STEP = 5;
-export const DEFAULT_SHOP_SORT: EventSort = 'date_asc';
+export const DEFAULT_SHOP_SORT: EventSort = 'name_asc';
 
 export const SHOP_SORT_OPTIONS: readonly ShopSortOption[] = [
-  { value: 'date_asc', label: 'Fecha: próximas primero' },
-  { value: 'date_desc', label: 'Fecha: más lejanas primero' },
-  { value: 'price_asc', label: 'Precio: menor a mayor' },
-  { value: 'price_desc', label: 'Precio: mayor a menor' },
   { value: 'name_asc', label: 'Nombre: A-Z' },
-  { value: 'name_desc', label: 'Nombre: Z-A' }
+  { value: 'name_desc', label: 'Nombre: Z-A' },
+  { value: 'price_asc', label: 'Precio: menor a mayor' },
+  { value: 'price_desc', label: 'Precio: mayor a menor' }
 ];
 
 /**

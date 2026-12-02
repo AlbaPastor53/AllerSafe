@@ -11,7 +11,7 @@ import { Category } from '../../../../core/models/category.model';
 import { Event, EventPayload, EventStatus, refId } from '../../../../core/models/event.model';
 import { Host } from '../../../../core/models/host.model';
 import { Location } from '../../../../core/models/location.model';
-import { formatDateTimeLocal } from '../../../../shared/utils/format.util';
+
 
 @Component({
     selector: 'app-event-form',
@@ -102,44 +102,6 @@ import { formatDateTimeLocal } from '../../../../shared/utils/format.util';
                 </h2>
 
                 <div class="grid gap-4 sm:grid-cols-2">
-
-                    <div>
-                        <label class="form-label" for="date">
-                            Fecha y hora de inicio *
-                        </label>
-
-                        <input
-                            id="date"
-                            type="datetime-local"
-                            class="form-input"
-                            formControlName="date"
-                        />
-
-                        @if (errorFor('date')) {
-                            <p class="form-error">
-                                {{ errorFor('date') }}
-                            </p>
-                        }
-                    </div>
-
-                    <div>
-                        <label class="form-label" for="time">
-                            Hora (HH:mm) *
-                        </label>
-
-                        <input
-                            id="time"
-                            type="time"
-                            class="form-input"
-                            formControlName="time"
-                        />
-
-                        @if (errorFor('time')) {
-                            <p class="form-error">
-                                {{ errorFor('time') }}
-                            </p>
-                        }
-                    </div>
 
                     <div>
                         <label class="form-label" for="classNumber">
@@ -398,19 +360,6 @@ export class EventForm {
                 Validators.maxLength(2000)
             ]
         ],
-        date: [
-            '',
-            [
-                Validators.required
-            ]
-        ],
-        time: [
-            '',
-            [
-                Validators.required,
-                Validators.pattern(/^([01]\d|2[0-3]):[0-5]\d$/)
-            ]
-        ],
         classNumber: [
             1,
             [
@@ -468,8 +417,6 @@ export class EventForm {
                 this.form.patchValue({
                     name: e.name,
                     description: e.description,
-                    date: formatDateTimeLocal(e.date),
-                    time: e.time,
                     classNumber: e.classNumber,
                     price: e.price,
                     capacity: e.capacity,
@@ -536,10 +483,6 @@ export class EventForm {
             return 'El valor debe ser igual o superior al mínimo permitido.';
         }
 
-        if (c.errors?.['pattern']) {
-            return 'El formato no es válido (usa HH:mm).';
-        }
-
         return 'Revisa este campo.';
     }
 
@@ -556,8 +499,6 @@ export class EventForm {
         const payload: EventPayload = {
             name: v.name.trim(),
             description: v.description.trim(),
-            date: new Date(v.date).toISOString(),
-            time: v.time,
             classNumber: Number(v.classNumber),
             price: Number(v.price),
             capacity: Number(v.capacity),

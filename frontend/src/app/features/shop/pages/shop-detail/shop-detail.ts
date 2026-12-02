@@ -554,8 +554,6 @@ export class ShopDetail {
       host,
       location,
       classNumber: event.classNumber,
-      date: '',
-      time: '',
       price: event.price,
       capacity: event.capacity
     };
