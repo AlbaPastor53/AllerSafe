@@ -18,10 +18,11 @@ const cartRoutes = require("./routes/cart.routes");
 const checkoutRoutes = require("./routes/checkout.routes");
 const orderRoutes = require("./routes/order.routes");
 const bookingRoutes = require("./routes/booking.routes");
+const paymentRoutes = require("./routes/payment.routes");
 const commentRoutes = require("./routes/comment.routes");
 const errorHandler = require("./middlewares/errorHandler");
 const { authentication } = require("./middlewares/authentication");
-const { admin } = require("./middlewares/admin");
+const { admin, requireRole } = require("./middlewares/admin");
 
 const app = express();
 
@@ -59,6 +60,12 @@ app.use("/api/cart", authentication, cartRoutes);
 app.use("/api/checkout", authentication, checkoutRoutes);
 app.use("/api/orders", authentication, orderRoutes);
 app.use("/api/bookings", authentication, bookingRoutes);
+app.use(
+  "/api/payments",
+  authentication,
+  requireRole("Client"),
+  paymentRoutes
+);
 app.use("/api/users", authentication, admin, userRoutes);
 app.use("/api/events", adminOnlyMutations, eventRoutes);
 app.use("/api/categories", adminOnlyMutations, categoryRoutes);

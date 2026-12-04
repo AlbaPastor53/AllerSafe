@@ -1,24 +1,32 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  OnDestroy,
   OnInit,
   computed,
   inject,
-  signal
+  signal,
+  viewChild
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { loadStripe } from '@stripe/stripe-js';
+import type { Stripe, StripeCardElement } from '@stripe/stripe-js';
 import {
   Departure,
   departureEventName
 } from '../../../../core/models/departure.model';
 import {
   CheckoutParticipant,
+  CheckoutPayload,
   Order,
   PAYMENT_STATUS_LABELS
 } from '../../../../core/models/order.model';
 import { CheckoutService } from '../../../../core/services/checkout.service';
+import { OrdersService } from '../../../../core/services/orders.service';
+import { PaymentsService } from '../../../../core/services/payments.service';
 import { ProfileService } from '../../../../core/services/profile.service';
 import { AuthStore } from '../../../../core/stores/auth.store';
 import { CartStore } from '../../../../core/stores/cart.store';
@@ -31,9 +39,9 @@ import {
   formatTime
 } from '../../../../shared/utils/format.util';
 import { Details } from '../../details/details';
+import { environment } from '../../../../../environments/environment';
 
 type Step = 1 | 2 | 3 | 4 | 5;
-type PaymentMethod = 'card' | 'bizum' | 'paypal' | 'applepay';
 
 interface StepDefinition {
   id: Step;
@@ -69,6 +77,17 @@ interface ConfirmationSnapshot {
   paymentMethodLabel: string;
 }
 
+interface PendingCheckout {
+  orderId: string;
+  snapshot: ConfirmationSnapshot;
+  createdAt: string;
+}
+
+interface PendingPayment {
+  order: Order;
+  snapshot: ConfirmationSnapshot;
+}
+
 const CHECKOUT_STEPS: StepDefinition[] = [
   { id: 1, label: 'Tu cesta', short: 'Cesta' },
   { id: 2, label: 'Datos del asistente', short: 'Asistente' },
@@ -77,32 +96,8 @@ const CHECKOUT_STEPS: StepDefinition[] = [
   { id: 5, label: 'Resumen', short: 'Resumen' }
 ];
 
-const PAYMENT_LABELS: Record<PaymentMethod, string> = {
-  card: 'Tarjeta',
-  bizum: 'Bizum',
-  paypal: 'PayPal',
-  applepay: 'Apple Pay'
-};
-
+const PENDING_CHECKOUT_KEY = 'allersafe.pendingCheckout';
 const PHONE_PATTERN = /^[+]?[\d\s().-]{6,30}$/;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function luhnValid(digits: string): boolean {
-  let sum = 0;
-  let double = false;
-
-  for (let index = digits.length - 1; index >= 0; index -= 1) {
-    let digit = Number(digits[index]);
-    if (double) {
-      digit *= 2;
-      if (digit > 9) digit -= 9;
-    }
-    sum += digit;
-    double = !double;
-  }
-
-  return sum % 10 === 0;
-}
 
 @Component({
   selector: 'app-checkout',
@@ -133,10 +128,10 @@ function luhnValid(digits: string): boolean {
             Referencia: <strong>{{ order._id }}</strong> · {{ formatPrice(order.amount) }}
           </p>
           <p class="mt-1 text-sm text-[#D6E0B8]">
-            Estado del pago: {{ paymentLabel(order) }} · Registrado como pago simulado, sin cobro real.
+            Estado del pago: {{ paymentLabel(order) }} · Procesado de forma segura con Stripe.
           </p>
           <p class="mt-1 text-sm text-[#D6E0B8]">
-            Reservas creadas: {{ order.bookings?.length ?? 0 }}
+            Reservas confirmadas: {{ order.bookings?.length ?? 0 }}
           </p>
 
           @if (confirmation(); as snapshot) {
@@ -169,7 +164,7 @@ function luhnValid(digits: string): boolean {
               </div>
               <div>
                 <p class="text-xs font-semibold uppercase tracking-wider text-[#D6E0B8]/70">Pago</p>
-                <p>{{ snapshot.paymentMethodLabel }} · Pago simulado.</p>
+                <p>{{ snapshot.paymentMethodLabel }} · Pago seguro mediante Stripe.</p>
               </div>
             </div>
           }
@@ -177,6 +172,92 @@ function luhnValid(digits: string): boolean {
           <div class="mt-6 flex flex-wrap gap-3">
             <a routerLink="/profile/reservations" class="button-primary">Ver mis reservas</a>
             <a routerLink="/shop" class="button-secondary">Seguir explorando</a>
+          </div>
+        </div>
+      } @else {
+        @if (pendingResume(); as resume) {
+        <div class="rounded-2xl border border-[#5A4530] bg-[#24170F] p-6">
+          <h2 class="text-xl font-semibold text-[#F5F0E6]">Tienes un pago pendiente</h2>
+          <p class="mt-2 text-sm text-[#A99C8E]">
+            Hemos guardado tu reserva. Completa el pago para confirmarla y no perder las plazas.
+          </p>
+          <p class="mt-1 text-sm text-[#A99C8E]">
+            Pedido: <strong class="text-[#F5F0E6]">{{ resume.order._id }}</strong> ·
+            Total: <strong class="text-[#E0BD78]">{{ formatPrice(resume.order.amount) }}</strong>
+          </p>
+
+          <div class="mt-5 space-y-4 rounded-xl border border-[#4A3827] bg-[#1B130D] p-4 text-sm text-[#D9CDBD]">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wider text-[#A99C8E]">Artículos</p>
+              <ul class="mt-2 space-y-1">
+                @for (item of resume.snapshot.items; track $index) {
+                  <li class="flex justify-between gap-3">
+                    <span>{{ item.quantity }} × {{ item.name }} · {{ item.date }} {{ item.time }}</span>
+                    <span>{{ formatPrice(item.lineTotal) }}</span>
+                  </li>
+                }
+              </ul>
+            </div>
+            @if (resume.snapshot.extraNames.length > 0) {
+              <div>
+                <p class="text-xs font-semibold uppercase tracking-wider text-[#A99C8E]">Asistentes</p>
+                <p>{{ resume.snapshot.assistantName }} · {{ resume.snapshot.extraNames.join(', ') }}</p>
+              </div>
+            }
+          </div>
+
+          <div class="mt-5 grid gap-4">
+            <div>
+              <label class="form-label" for="resume_card_holder">Titular de la tarjeta *</label>
+              <input
+                id="resume_card_holder"
+                class="form-input"
+                autocomplete="cc-name"
+                maxlength="80"
+                placeholder="Nombre como aparece en la tarjeta"
+                [value]="cardHolder()"
+                (input)="onHolderInput($event)"
+              />
+            </div>
+            <div>
+              <label class="form-label">Datos de la tarjeta *</label>
+              <div
+                #resumeCardElement
+                class="rounded-xl border border-[#5A4530] bg-[#1B130D] px-3 py-3"
+              ></div>
+              @if (cardElementError()) {
+                <p class="mt-1 text-sm text-[#F0BDB2]">{{ cardElementError() }}</p>
+              }
+            </div>
+          </div>
+
+          @if (resumeError()) {
+            <p role="alert" class="mt-4 rounded-xl border border-[#7A4A3C] bg-[#3A211A] px-3 py-2 text-sm text-[#F0BDB2]">
+              {{ resumeError() }}
+            </p>
+          }
+
+          <p class="mt-4 text-sm text-[#A99C8E]">
+            Pago seguro con tarjeta mediante Stripe. Si tu banco lo requiere, se abrirá la verificación 3D Secure.
+          </p>
+
+          <div class="mt-6 flex flex-wrap gap-3">
+            <button
+              type="button"
+              class="button-primary"
+              [disabled]="resumeBusy()"
+              (click)="payPending()"
+            >
+              {{ resumeBusy() ? 'Procesando...' : 'Pagar ' + formatPrice(resume.order.amount) }}
+            </button>
+            <button
+              type="button"
+              class="button-secondary"
+              [disabled]="resumeBusy()"
+              (click)="dismissPending()"
+            >
+              Descartar
+            </button>
           </div>
         </div>
       } @else if (store.loading() && !store.cart()) {
@@ -225,6 +306,53 @@ function luhnValid(digits: string): boolean {
 
         <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
           <div class="min-w-0 space-y-6">
+            <!--
+              El contenedor de Stripe se mantiene montado aunque el usuario avance
+              al resumen: así conserva los datos de la tarjeta y no hay que volver
+              a introducirlos antes de pagar.
+            -->
+            <section
+              [class.hidden]="step() !== 4"
+              class="rounded-2xl border border-[#4A3827] bg-[#24170F] p-6"
+            >
+              <h2 class="text-lg font-semibold text-[#F5F0E6]">Pago con tarjeta</h2>
+              <p class="mt-1 text-sm text-[#A99C8E]">
+                El cobro se realiza de forma segura mediante Stripe. AllerSafe no almacena los datos de tu tarjeta.
+              </p>
+
+              <p class="mt-4 rounded-xl border border-[#5A4530] bg-[#1B130D] px-3 py-2 text-sm text-[#E0BD78]">
+                Pago seguro con tarjeta mediante Stripe. Si tu banco lo requiere, se abrirá la verificación 3D Secure.
+              </p>
+
+              <div class="mt-5 grid gap-4">
+                <div>
+                  <label class="form-label" for="card_holder">Titular de la tarjeta *</label>
+                  <input
+                    id="card_holder"
+                    class="form-input"
+                    autocomplete="cc-name"
+                    maxlength="80"
+                    placeholder="Nombre como aparece en la tarjeta"
+                    [value]="cardHolder()"
+                    (input)="onHolderInput($event)"
+                  />
+                </div>
+                <div>
+                  <label class="form-label">Datos de la tarjeta *</label>
+                  <div
+                    #stripeCardElement
+                    class="rounded-xl border border-[#5A4530] bg-[#1B130D] px-3 py-3"
+                  ></div>
+                  @if (cardElementError()) {
+                    <p class="mt-1 text-sm text-[#F0BDB2]">{{ cardElementError() }}</p>
+                  }
+                  @if (!cardElementReady() && !cardElementError()) {
+                    <p class="mt-1 text-xs text-[#8E7F6F]">Cargando formulario de pago seguro...</p>
+                  }
+                </div>
+              </div>
+            </section>
+
             @switch (step()) {
               @case (1) {
                 <section class="rounded-2xl border border-[#4A3827] bg-[#24170F] p-6">
@@ -390,153 +518,6 @@ function luhnValid(digits: string): boolean {
                 </section>
               }
 
-              @case (4) {
-                <section class="rounded-2xl border border-[#4A3827] bg-[#24170F] p-6">
-                  <h2 class="text-lg font-semibold text-[#F5F0E6]">Método de pago</h2>
-                  <p class="mt-1 text-sm text-[#A99C8E]">Selecciona cómo quieres pagar.</p>
-
-                  <p class="mt-4 rounded-xl border border-[#5A4530] bg-[#1B130D] px-3 py-2 text-sm text-[#E0BD78]">
-                    Pago simulado: AllerSafe no dispone de pasarela de pago real en esta versión.
-                    No se realizará ningún cobro ni se almacenarán datos bancarios.
-                  </p>
-
-                  <div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    @for (method of paymentMethods; track method.id) {
-                      <button type="button" [class]="paymentTabClass(method.id)" (click)="selectPayment(method.id)">
-                        {{ method.label }}
-                      </button>
-                    }
-                  </div>
-
-                  @if (paymentMethod() === 'card') {
-                    <div class="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
-                      <div class="grid gap-4 sm:grid-cols-2">
-                        <div class="sm:col-span-2">
-                          <label class="form-label" for="card_number">Número de tarjeta *</label>
-                          <input
-                            id="card_number"
-                            class="form-input"
-                            inputmode="numeric"
-                            autocomplete="cc-number"
-                            placeholder="0000 0000 0000 0000"
-                            [value]="cardNumber()"
-                            (input)="onCardNumberInput($event)"
-                          />
-                          @if (cardError('number'); as error) {
-                            <p class="mt-1 text-sm text-[#F0BDB2]">{{ error }}</p>
-                          }
-                        </div>
-                        <div class="sm:col-span-2">
-                          <label class="form-label" for="card_holder">Titular *</label>
-                          <input
-                            id="card_holder"
-                            class="form-input"
-                            autocomplete="cc-name"
-                            maxlength="80"
-                            placeholder="Nombre como aparece en la tarjeta"
-                            [value]="cardHolder()"
-                            (input)="onHolderInput($event)"
-                          />
-                          @if (cardError('holder'); as error) {
-                            <p class="mt-1 text-sm text-[#F0BDB2]">{{ error }}</p>
-                          }
-                        </div>
-                        <div>
-                          <label class="form-label" for="card_expiry">Caducidad *</label>
-                          <input
-                            id="card_expiry"
-                            class="form-input"
-                            inputmode="numeric"
-                            autocomplete="cc-exp"
-                            maxlength="5"
-                            placeholder="MM/AA"
-                            [value]="cardExpiry()"
-                            (input)="onExpiryInput($event)"
-                          />
-                          @if (cardError('expiry'); as error) {
-                            <p class="mt-1 text-sm text-[#F0BDB2]">{{ error }}</p>
-                          }
-                        </div>
-                        <div>
-                          <label class="form-label" for="card_cvv">CVV *</label>
-                          <input
-                            id="card_cvv"
-                            class="form-input"
-                            inputmode="numeric"
-                            autocomplete="cc-csc"
-                            maxlength="4"
-                            placeholder="123"
-                            [value]="cardCvv()"
-                            (input)="onCvvInput($event)"
-                          />
-                          @if (cardError('cvv'); as error) {
-                            <p class="mt-1 text-sm text-[#F0BDB2]">{{ error }}</p>
-                          }
-                        </div>
-                      </div>
-
-                      <div class="relative overflow-hidden rounded-2xl border border-[#4A3827] bg-gradient-to-br from-[#3A291D] via-[#24170F] to-[#17130F] p-5 text-[#F5F0E6] shadow-lg">
-                        <div class="flex items-center justify-between">
-                          <span class="text-xs font-semibold uppercase tracking-[0.2em] text-[#E0BD78]">AllerSafe</span>
-                          <span class="h-7 w-10 rounded-md bg-[#E0BD78]/80"></span>
-                        </div>
-                        <p class="mt-6 font-mono text-lg tracking-[0.18em]">
-                          {{ cardNumber() || '•••• •••• •••• ••••' }}
-                        </p>
-                        <div class="mt-5 flex items-end justify-between gap-4">
-                          <div class="min-w-0">
-                            <p class="text-[10px] uppercase tracking-wider text-[#A99C8E]">Titular</p>
-                            <p class="truncate text-sm">{{ cardHolder() || 'NOMBRE DEL TITULAR' }}</p>
-                          </div>
-                          <div class="text-right">
-                            <p class="text-[10px] uppercase tracking-wider text-[#A99C8E]">Caduca</p>
-                            <p class="text-sm">{{ cardExpiry() || 'MM/AA' }}</p>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  } @else if (paymentMethod() === 'bizum') {
-                    <div class="mt-5 rounded-xl border border-[#4A3827] bg-[#1B130D] p-4">
-                      <label class="form-label" for="bizum_phone">Teléfono para Bizum *</label>
-                      <input
-                        id="bizum_phone"
-                        type="tel"
-                        class="form-input"
-                        maxlength="30"
-                        placeholder="+34 600 000 000"
-                        [value]="bizumPhone()"
-                        (input)="onBizumPhoneInput($event)"
-                      />
-                      <p class="mt-1 text-xs text-[#8E7F6F]">
-                        Recibirás una solicitud de pago simulada en este número.
-                      </p>
-                    </div>
-                  } @else if (paymentMethod() === 'paypal') {
-                    <div class="mt-5 rounded-xl border border-[#4A3827] bg-[#1B130D] p-4">
-                      <label class="form-label" for="paypal_email">Correo de PayPal *</label>
-                      <input
-                        id="paypal_email"
-                        type="email"
-                        class="form-input"
-                        maxlength="120"
-                        placeholder="tu@email.com"
-                        [value]="paypalEmail()"
-                        (input)="onPaypalEmailInput($event)"
-                      />
-                      <p class="mt-1 text-xs text-[#8E7F6F]">La conexión con PayPal se simula en esta versión.</p>
-                    </div>
-                  } @else {
-                    <div class="mt-5 rounded-xl border border-[#4A3827] bg-[#1B130D] p-4">
-                      <p class="font-semibold text-[#F5F0E6]">Apple Pay</p>
-                      <p class="mt-1 text-sm text-[#A99C8E]">
-                        Apple Pay requiere una pasarela de pago externa y un dispositivo compatible.
-                        En esta versión solo se muestra el método.
-                      </p>
-                    </div>
-                  }
-                </section>
-              }
-
               @case (5) {
                 <section class="space-y-4">
                   <div class="rounded-2xl border border-[#4A3827] bg-[#24170F] p-6">
@@ -592,8 +573,10 @@ function luhnValid(digits: string): boolean {
                       <h2 class="text-lg font-semibold text-[#F5F0E6]">Método de pago</h2>
                       <button type="button" class="text-sm text-[#E0BD78] hover:underline" (click)="goTo(4)">Editar</button>
                     </div>
-                    <p class="mt-3 text-sm text-[#F5F0E6]">{{ paymentMethodLabel() }}</p>
-                    <p class="text-sm text-[#A99C8E]">Pago simulado, sin cobro real.</p>
+                    <p class="mt-3 text-sm text-[#F5F0E6]">Tarjeta (Stripe)</p>
+                    <p class="text-sm text-[#A99C8E]">
+                      Pago seguro mediante Stripe. Si tu banco lo requiere, se abrirá la verificación 3D Secure.
+                    </p>
                   </div>
 
                   <div class="rounded-2xl border border-[#4A3827] bg-[#24170F] p-6">
@@ -678,28 +661,37 @@ function luhnValid(digits: string): boolean {
               {{ primaryLabel() }}
             </button>
             <p class="mt-3 text-center text-xs text-[#8E7F6F]">
-              Pago simulado: no se realizará ningún cobro real.
+              Pago seguro con tarjeta mediante Stripe. No almacenamos los datos de tu tarjeta.
             </p>
           </aside>
         </div>
+        }
       }
     </section>
   `
 })
-export class Checkout implements OnInit {
+export class Checkout implements OnInit, OnDestroy {
   protected readonly store = inject(CartStore);
   private readonly service = inject(CheckoutService);
+  private readonly ordersService = inject(OrdersService);
+  private readonly paymentsService = inject(PaymentsService);
+  private checkoutAttempt: { fingerprint: string; key: string } | null = null;
   private readonly auth = inject(AuthStore);
   private readonly profileService = inject(ProfileService);
   private readonly fb = inject(FormBuilder);
 
+  private readonly stripeCardElement =
+    viewChild<ElementRef<HTMLDivElement>>('stripeCardElement');
+  private readonly resumeCardElement =
+    viewChild<ElementRef<HTMLDivElement>>('resumeCardElement');
+
+  private stripe: Stripe | null = null;
+  private stripeLoadPromise: Promise<Stripe | null> | null = null;
+  private cardElement: StripeCardElement | null = null;
+  private cardHost: HTMLElement | null = null;
+  private destroyed = false;
+
   protected readonly steps = CHECKOUT_STEPS;
-  protected readonly paymentMethods: { id: PaymentMethod; label: string }[] = [
-    { id: 'card', label: 'Tarjeta' },
-    { id: 'bizum', label: 'Bizum' },
-    { id: 'paypal', label: 'PayPal' },
-    { id: 'applepay', label: 'Apple Pay' }
-  ];
 
   protected readonly step = signal<Step>(1);
   protected readonly maxStep = signal<Step>(1);
@@ -711,15 +703,15 @@ export class Checkout implements OnInit {
   protected readonly confirmation = signal<ConfirmationSnapshot | null>(null);
   protected readonly extraParticipants = signal<ExtraParticipant[]>([]);
 
-  protected readonly paymentMethod = signal<PaymentMethod>('card');
-  protected readonly bizumPhone = signal('');
-  protected readonly paypalEmail = signal('');
+  protected readonly pendingOrder = signal<Order | null>(null);
+  protected readonly pendingResume = signal<PendingPayment | null>(null);
+  protected readonly resumeBusy = signal(false);
+  protected readonly resumeError = signal<string | null>(null);
 
-  protected readonly cardNumber = signal('');
   protected readonly cardHolder = signal('');
-  protected readonly cardExpiry = signal('');
-  protected readonly cardCvv = signal('');
-  protected readonly cardTouched = signal(false);
+  protected readonly cardComplete = signal(false);
+  protected readonly cardElementError = signal<string | null>(null);
+  protected readonly cardElementReady = signal(false);
 
   protected readonly assistantForm = this.fb.nonNullable.group({
     first_name: ['', [Validators.required, Validators.maxLength(80)]],
@@ -740,7 +732,7 @@ export class Checkout implements OnInit {
 
   protected readonly primaryLabel = computed(() => {
     if (this.submitting()) return 'Procesando...';
-    return this.step() === 5 ? 'Confirmar reserva' : 'Continuar';
+    return this.step() === 5 ? 'Confirmar y pagar' : 'Continuar';
   });
 
   protected readonly primaryDisabled = computed(
@@ -753,8 +745,18 @@ export class Checkout implements OnInit {
   protected readonly formatPrice = formatPrice;
 
   ngOnInit(): void {
-    void this.reload();
-    void this.prefillAssistant();
+    void this.init();
+  }
+
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    this.destroyCardElement();
+  }
+
+  private async init(): Promise<void> {
+    await this.reload();
+    await this.restorePending();
+    await this.prefillAssistant();
   }
 
   protected async reload(): Promise<void> {
@@ -783,6 +785,7 @@ export class Checkout implements OnInit {
     this.step.set(step as Step);
     this.stepError.set(null);
     this.submitError.set(null);
+    if (step === 4) this.scheduleCardMount();
     this.scrollTop();
   }
 
@@ -800,14 +803,17 @@ export class Checkout implements OnInit {
     this.maxStep.set(Math.max(this.maxStep(), nextStep) as Step);
     this.stepError.set(null);
     this.submitError.set(null);
+    if (nextStep === 4) this.scheduleCardMount();
     this.scrollTop();
   }
 
   protected back(): void {
     if (this.step() === 1) return;
-    this.step.set((this.step() - 1) as Step);
+    const previous = (this.step() - 1) as Step;
+    this.step.set(previous);
     this.stepError.set(null);
     this.submitError.set(null);
+    if (previous === 4) this.scheduleCardMount();
     this.scrollTop();
   }
 
@@ -817,18 +823,6 @@ export class Checkout implements OnInit {
     if (this.step() === id) return base + 'border-brand bg-brand/10 text-[#E0BD78]';
     if (id <= this.maxStep()) return base + 'border-[#5A6A3E] bg-[#2E3A22] text-[#D6E0B8]';
     return base + 'border-[#4A3827] bg-[#24170F] text-[#A99C8E] opacity-60';
-  }
-
-  protected paymentTabClass(method: PaymentMethod): string {
-    const base = 'rounded-xl border px-3 py-2 text-sm font-medium transition-colors ';
-    return this.paymentMethod() === method
-      ? base + 'border-brand bg-brand text-gray-950'
-      : base + 'border-[#4A3827] bg-[#1B130D] text-[#F5F0E6] hover:bg-[#3A291D]';
-  }
-
-  protected selectPayment(method: PaymentMethod): void {
-    this.paymentMethod.set(method);
-    this.stepError.set(null);
   }
 
   protected clearStepError(): void {
@@ -849,41 +843,11 @@ export class Checkout implements OnInit {
     this.clearStepError();
   }
 
-  protected onCardNumberInput(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const digits = input.value.replace(/\D/g, '').slice(0, 19);
-    this.cardNumber.set(digits.replace(/(\d{4})(?=\d)/g, '$1 ').trim());
-    this.clearStepError();
-  }
-
   protected onHolderInput(event: Event): void {
     this.cardHolder.set((event.target as HTMLInputElement).value);
     this.clearStepError();
-  }
-
-  protected onExpiryInput(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const digits = input.value.replace(/\D/g, '').slice(0, 4);
-    this.cardExpiry.set(
-      digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits
-    );
-    this.clearStepError();
-  }
-
-  protected onCvvInput(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    this.cardCvv.set(input.value.replace(/\D/g, '').slice(0, 4));
-    this.clearStepError();
-  }
-
-  protected onBizumPhoneInput(event: Event): void {
-    this.bizumPhone.set((event.target as HTMLInputElement).value);
-    this.clearStepError();
-  }
-
-  protected onPaypalEmailInput(event: Event): void {
-    this.paypalEmail.set((event.target as HTMLInputElement).value);
-    this.clearStepError();
+    this.submitError.set(null);
+    this.resumeError.set(null);
   }
 
   protected assistantErrorFor(
@@ -898,48 +862,12 @@ export class Checkout implements OnInit {
     return 'Valor no válido.';
   }
 
-  protected cardError(field: 'number' | 'holder' | 'expiry' | 'cvv'): string | null {
-    if (!this.cardTouched()) return null;
-
-    if (field === 'number') {
-      const digits = this.cardNumber().replace(/\s+/g, '');
-      if (!digits) return 'Este campo es obligatorio.';
-      if (!/^\d{13,19}$/.test(digits) || !luhnValid(digits)) {
-        return 'Introduce un número de tarjeta válido.';
-      }
-      return null;
-    }
-
-    if (field === 'holder') {
-      return this.cardHolder().trim() ? null : 'Este campo es obligatorio.';
-    }
-
-    if (field === 'expiry') {
-      const value = this.cardExpiry().trim();
-      if (!value) return 'Este campo es obligatorio.';
-      const match = value.match(/^(\d{2})\s*\/\s*(\d{2})$/);
-      if (!match) return 'Introduce una fecha válida (MM/AA).';
-      const month = Number(match[1]);
-      const year = 2000 + Number(match[2]);
-      if (month < 1 || month > 12) return 'Introduce una fecha válida (MM/AA).';
-      const endOfMonth = new Date(year, month, 1);
-      return endOfMonth > new Date() ? null : 'La tarjeta está caducada.';
-    }
-
-    if (!this.cardCvv()) return 'Este campo es obligatorio.';
-    return /^\d{3,4}$/.test(this.cardCvv()) ? null : 'Introduce un CVV válido.';
-  }
-
   protected locationName(departure: Departure): string {
     const event = departure.event;
     if (!event || typeof event === 'string') return 'Ubicación por confirmar';
     const location = event.location;
     if (!location) return 'Ubicación por confirmar';
     return typeof location === 'string' ? location : location.name;
-  }
-
-  protected paymentMethodLabel(): string {
-    return PAYMENT_LABELS[this.paymentMethod()];
   }
 
   protected assistantName(): string {
@@ -964,6 +892,32 @@ export class Checkout implements OnInit {
 
   protected paymentLabel(order: Order): string {
     return order.payment ? PAYMENT_STATUS_LABELS[order.payment.status] : '—';
+  }
+
+  protected async payPending(): Promise<void> {
+    const resume = this.pendingResume();
+    if (!resume || this.resumeBusy()) return;
+
+    this.resumeBusy.set(true);
+    this.resumeError.set(null);
+
+    try {
+      const paid = await this.payOrder(resume.order);
+      this.completePayment(paid, resume.snapshot);
+    } catch (error) {
+      this.resumeError.set(this.describePaymentError(error));
+    } finally {
+      this.resumeBusy.set(false);
+    }
+  }
+
+  protected dismissPending(): void {
+    if (this.resumeBusy()) return;
+    this.clearPendingCheckout();
+    this.pendingResume.set(null);
+    this.destroyCardElement();
+    this.resumeError.set(null);
+    void this.store.load();
   }
 
   private async prefillAssistant(): Promise<void> {
@@ -1065,36 +1019,21 @@ export class Checkout implements OnInit {
   }
 
   private validatePayment(): boolean {
-    if (this.paymentMethod() === 'card') {
-      this.cardTouched.set(true);
-      const digits = this.cardNumber().replace(/\s+/g, '');
-      const valid =
-        /^\d{13,19}$/.test(digits) &&
-        luhnValid(digits) &&
-        this.cardHolder().trim().length > 0 &&
-        this.cardError('expiry') === null &&
-        /^\d{3,4}$/.test(this.cardCvv());
-      if (!valid) {
-        this.stepError.set('Revisa los datos de la tarjeta.');
-        return false;
-      }
-      return true;
+    this.stepError.set(null);
+
+    if (!this.cardHolder().trim()) {
+      this.stepError.set('Indica el titular de la tarjeta.');
+      return false;
     }
 
-    if (this.paymentMethod() === 'bizum') {
-      if (!PHONE_PATTERN.test(this.bizumPhone().trim())) {
-        this.stepError.set('Introduce un teléfono válido para Bizum.');
-        return false;
-      }
-      return true;
+    if (this.cardElementError()) {
+      this.stepError.set(this.cardElementError() ?? 'Revisa los datos de la tarjeta.');
+      return false;
     }
 
-    if (this.paymentMethod() === 'paypal') {
-      if (!EMAIL_PATTERN.test(this.paypalEmail().trim())) {
-        this.stepError.set('Introduce un correo válido para PayPal.');
-        return false;
-      }
-      return true;
+    if (!this.cardComplete()) {
+      this.stepError.set('Completa los datos de la tarjeta.');
+      return false;
     }
 
     return true;
@@ -1151,7 +1090,7 @@ export class Checkout implements OnInit {
       extraNames: this.extraNames(),
       modality: 'Presencial en el aula',
       locations: this.locations(),
-      paymentMethodLabel: this.paymentMethodLabel()
+      paymentMethodLabel: 'Tarjeta (Stripe)'
     };
   }
 
@@ -1177,10 +1116,12 @@ export class Checkout implements OnInit {
 
     if (!this.validatePayment()) {
       this.step.set(4);
+      this.maxStep.set(Math.max(this.maxStep(), 4) as Step);
+      this.scheduleCardMount();
       return;
     }
 
-    if (this.items().length === 0) {
+    if (this.items().length === 0 && !this.pendingOrder()) {
       this.stepError.set('Tu cesta está vacía.');
       return;
     }
@@ -1197,23 +1138,303 @@ export class Checkout implements OnInit {
     this.submitError.set(null);
 
     try {
-      const order = await firstValueFrom(
-        this.service.checkout({
+      let order = this.pendingOrder();
+
+      if (!order) {
+        const payload: CheckoutPayload = {
           version: this.store.cart()?.version,
           participants
-        })
-      );
+        };
+        const fingerprint = JSON.stringify(payload);
+        if (
+          !this.checkoutAttempt ||
+          this.checkoutAttempt.fingerprint !== fingerprint
+        ) {
+          this.checkoutAttempt = {
+            fingerprint,
+            key: globalThis.crypto.randomUUID()
+          };
+        }
 
-      this.confirmation.set(snapshot);
-      this.confirmed.set(order);
-      await this.store.load();
-    } catch {
-      this.submitError.set(
-        'No se ha podido completar la compra. Revisa la cesta e inténtalo de nuevo.'
-      );
+        order = await firstValueFrom(
+          this.service.checkout(payload, this.checkoutAttempt.key)
+        );
+
+        this.pendingOrder.set(order);
+        this.confirmation.set(snapshot);
+        this.savePendingCheckout(order, snapshot);
+      }
+
+      const paid = await this.payOrder(order);
+      this.completePayment(paid, snapshot);
+    } catch (error) {
+      this.submitError.set(this.describePaymentError(error));
     } finally {
       this.submitting.set(false);
     }
+  }
+
+  private async payOrder(order: Order): Promise<Order> {
+    const fresh = await firstValueFrom(this.ordersService.getById(order._id));
+
+    if (fresh.status === 'paid') {
+      return fresh;
+    }
+
+    if (fresh.status !== 'pending') {
+      throw new Error('El pedido ya no está pendiente de pago.');
+    }
+
+    if (fresh.payment?.status !== 'paid') {
+      const intent = await firstValueFrom(
+        this.paymentsService.createIntent(order._id)
+      );
+
+      if (intent.status !== 'succeeded') {
+        const stripe = await this.ensureStripe();
+
+        if (!stripe) {
+          throw new Error(
+            'No se ha podido cargar Stripe. Revisa la configuración del pago.'
+          );
+        }
+
+        if (!this.cardElement) {
+          throw new Error(
+            'No se ha podido cargar el formulario de pago. Recarga la página e inténtalo de nuevo.'
+          );
+        }
+
+        if (!this.cardHolder().trim()) {
+          throw new Error('Indica el titular de la tarjeta.');
+        }
+
+        const result = await stripe.confirmCardPayment(intent.client_secret, {
+          payment_method: {
+            card: this.cardElement,
+            billing_details: { name: this.cardHolder().trim() }
+          }
+        });
+
+        if (result.error) {
+          throw new Error(
+            result.error.message ?? 'El pago no se ha completado.'
+          );
+        }
+
+        if (result.paymentIntent?.status !== 'succeeded') {
+          throw new Error(
+            'El pago no se ha completado. Revisa los datos de la tarjeta o inténtalo de nuevo.'
+          );
+        }
+      }
+    }
+
+    return firstValueFrom(this.paymentsService.confirm(order._id));
+  }
+
+  private completePayment(
+    order: Order,
+    snapshot: ConfirmationSnapshot
+  ): void {
+    this.clearPendingCheckout();
+    this.pendingOrder.set(null);
+    this.pendingResume.set(null);
+    this.checkoutAttempt = null;
+    this.destroyCardElement();
+    this.confirmation.set(snapshot);
+    this.confirmed.set(order);
+    this.submitError.set(null);
+    this.stepError.set(null);
+    this.resumeError.set(null);
+    this.step.set(5);
+    void this.store.load();
+    this.scrollTop();
+  }
+
+  private describePaymentError(error: unknown): string {
+    if (error instanceof Error && error.message) {
+      return error.message;
+    }
+
+    const httpMessage = (
+      error as { error?: { error?: { message?: string } } } | null
+    )?.error?.error?.message;
+
+    if (httpMessage) return httpMessage;
+
+    if ((error as { name?: string } | null)?.name === 'TimeoutError') {
+      return 'La operación ha tardado demasiado. Si el pago se completó, vuelve a intentarlo para confirmarlo.';
+    }
+
+    return 'No se ha podido completar el pago. Inténtalo de nuevo.';
+  }
+
+  private async restorePending(): Promise<void> {
+    const stored = this.readPendingCheckout();
+    if (!stored) return;
+
+    try {
+      const order = await firstValueFrom(
+        this.ordersService.getById(stored.orderId)
+      );
+
+      if (order.status === 'paid') {
+        this.clearPendingCheckout();
+        this.confirmation.set(stored.snapshot);
+        this.confirmed.set(order);
+        return;
+      }
+
+      if (order.status === 'pending') {
+        this.pendingResume.set({ order, snapshot: stored.snapshot });
+        this.scheduleCardMount();
+        return;
+      }
+
+      this.clearPendingCheckout();
+    } catch {
+      this.clearPendingCheckout();
+    }
+  }
+
+  private savePendingCheckout(
+    order: Order,
+    snapshot: ConfirmationSnapshot
+  ): void {
+    if (typeof sessionStorage === 'undefined') return;
+
+    const payload: PendingCheckout = {
+      orderId: order._id,
+      snapshot,
+      createdAt: new Date().toISOString()
+    };
+
+    try {
+      sessionStorage.setItem(PENDING_CHECKOUT_KEY, JSON.stringify(payload));
+    } catch {
+      // El almacenamiento puede estar deshabilitado; el pago sigue funcionando.
+    }
+  }
+
+  private readPendingCheckout(): PendingCheckout | null {
+    if (typeof sessionStorage === 'undefined') return null;
+
+    try {
+      const raw = sessionStorage.getItem(PENDING_CHECKOUT_KEY);
+      if (!raw) return null;
+
+      const parsed = JSON.parse(raw) as Partial<PendingCheckout> | null;
+
+      if (
+        !parsed ||
+        typeof parsed.orderId !== 'string' ||
+        !parsed.snapshot
+      ) {
+        sessionStorage.removeItem(PENDING_CHECKOUT_KEY);
+        return null;
+      }
+
+      return parsed as PendingCheckout;
+    } catch {
+      return null;
+    }
+  }
+
+  private clearPendingCheckout(): void {
+    if (typeof sessionStorage === 'undefined') return;
+
+    try {
+      sessionStorage.removeItem(PENDING_CHECKOUT_KEY);
+    } catch {
+      // Sin almacenamiento no hay nada que limpiar.
+    }
+  }
+
+  private scheduleCardMount(): void {
+    setTimeout(() => void this.mountStripeCard(), 0);
+  }
+
+  private async ensureStripe(): Promise<Stripe | null> {
+    if (this.stripe) return this.stripe;
+
+    const key = environment.STRIPE_PUBLISHABLE_KEY?.trim();
+
+    if (!key || key.includes('REPLACE_ME')) {
+      this.cardElementError.set(
+        'Stripe no está configurado. Añade STRIPE_PUBLISHABLE_KEY en el entorno.'
+      );
+      return null;
+    }
+
+    try {
+      this.stripeLoadPromise ??= loadStripe(key);
+      this.stripe = await this.stripeLoadPromise;
+      return this.stripe;
+    } catch {
+      this.stripeLoadPromise = null;
+      this.cardElementError.set(
+        'No se ha podido cargar Stripe. Revisa la clave publicable.'
+      );
+      return null;
+    }
+  }
+
+  private async mountStripeCard(): Promise<void> {
+    if (this.destroyed) return;
+
+    const host =
+      this.stripeCardElement()?.nativeElement ??
+      this.resumeCardElement()?.nativeElement ??
+      null;
+
+    if (!host || host === this.cardHost) return;
+
+    const stripe = await this.ensureStripe();
+    if (!stripe || this.destroyed) return;
+
+    this.destroyCardElement();
+
+    const elements = stripe.elements();
+    const card = elements.create('card', {
+      hidePostalCode: true,
+      style: {
+        base: {
+          color: '#F5F0E6',
+          fontFamily:
+            'ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
+          fontSize: '16px',
+          '::placeholder': { color: '#8E7F6F' }
+        },
+        invalid: { color: '#F0BDB2' }
+      }
+    });
+
+    card.on('change', (event) => {
+      this.cardComplete.set(Boolean(event.complete));
+      this.cardElementError.set(event.error?.message ?? null);
+    });
+
+    card.mount(host);
+    this.cardElement = card;
+    this.cardHost = host;
+    this.cardElementReady.set(true);
+  }
+
+  private destroyCardElement(): void {
+    if (this.cardElement) {
+      try {
+        this.cardElement.destroy();
+      } catch {
+        // El elemento ya no existe en el DOM.
+      }
+    }
+
+    this.cardElement = null;
+    this.cardHost = null;
+    this.cardComplete.set(false);
+    this.cardElementError.set(null);
+    this.cardElementReady.set(false);
   }
 
   private scrollTop(): void {

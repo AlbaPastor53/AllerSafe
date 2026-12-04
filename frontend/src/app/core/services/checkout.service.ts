@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { HttpHeaders } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { ApiService } from './api.service';
 import { ApiResponse } from '../models/api.model';
@@ -14,9 +15,13 @@ function extractData<T>(response: ApiResponse<T> | null | undefined): T {
 export class CheckoutService {
   private readonly api = inject(ApiService);
 
-  checkout(payload: CheckoutPayload): Observable<Order> {
+  checkout(payload: CheckoutPayload, idempotencyKey: string): Observable<Order> {
     return this.api
-      .post<ApiResponse<Order>>('checkout', payload)
+      .post<ApiResponse<Order>>(
+        'checkout',
+        payload,
+        new HttpHeaders({ 'Idempotency-Key': idempotencyKey })
+      )
       .pipe(map((response) => extractData(response)));
   }
 }

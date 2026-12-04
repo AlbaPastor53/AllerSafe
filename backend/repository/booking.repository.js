@@ -55,6 +55,16 @@ class BookingRepository {
       withSession({ new: true, runValidators: true }, session)
     ).populate(BOOKING_POPULATE);
   }
+
+  // Se usa al confirmar el pago: solo las reservas pendientes del pedido
+  // pasan a confirmadas, sin tocar las que ya estuvieran en otro estado.
+  async updateStatusByOrderId(orderId, status, { session = null } = {}) {
+    return Booking.updateMany(
+      { order: orderId, status: "pending" },
+      { $set: { status } },
+      withSession({}, session)
+    );
+  }
 }
 
 module.exports = new BookingRepository();

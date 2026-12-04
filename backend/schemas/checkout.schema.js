@@ -22,6 +22,7 @@ const participantSchema = z
 
 const checkoutBodySchema = z
   .object({
+    user_id: objectId.optional(),
     version: z.number().int().nonnegative("Debe ser una versión válida").optional(),
     participants: z
       .array(participantSchema)

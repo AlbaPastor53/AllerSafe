@@ -26,7 +26,20 @@ export interface Payment {
   status: PaymentStatus;
   method: string;
   reference?: string;
+  stripe_payment_intent_id?: string | null;
+  stripe_idempotency_key?: string | null;
+  paid_at?: string | null;
   created_at?: string;
+}
+
+export interface PaymentIntentResult {
+  order_id: string;
+  payment_id: string;
+  stripe_payment_intent_id: string;
+  client_secret: string;
+  amount: number;
+  currency: string;
+  status: string;
 }
 
 export interface Order {
