@@ -58,32 +58,23 @@ class CartService {
       );
     }
 
-    if (departure.booked_participants >= departure.capacity) {
-      throw new AppError(
-        "No quedan plazas disponibles en esta salida.",
-        409,
-        "DEPARTURE_FULL"
-      );
-    }
-
-    // El filtro del repositorio vuelve a comprobar las plazas de forma atómica
-    // para que dos reservas simultáneas no puedan superar la capacidad.
-    const reserved = await departureRepository.reserveSpot(departureId, {
-      session
-    });
-    if (!reserved) {
-      throw new AppError(
-        "No quedan plazas disponibles en esta salida.",
-        409,
-        "DEPARTURE_FULL"
-      );
-    }
-
+    // Carrito optimista: no se reservan plazas aquí. El bloqueo pesimista
+    // se aplica al crear el checkout (pedido pendiente).
     const item = await cartItemRepository.findByCartAndDeparture(
       cart._id,
       departureId,
       { session }
     );
+
+    const availableSpots = departure.capacity - (departure.booked_participants ?? 0);
+    const currentQuantity = item ? item.quantity : 0;
+    if (currentQuantity + 1 > availableSpots) {
+      throw new AppError(
+        "No hay más plazas disponibles en esta salida.",
+        409,
+        "DEPARTURE_FULL"
+      );
+    }
 
     if (item) {
       await cartItemRepository.incrementQuantity(item._id, { session });
@@ -93,7 +84,7 @@ class CartService {
       });
     }
 
-    const updated = await cartRepository.addProduct(cart._id, reserved.price, {
+    const updated = await cartRepository.addProduct(cart._id, departure.price, {
       session
     });
     return this.populate(updated, session);
@@ -138,8 +129,6 @@ class CartService {
       );
     }
 
-    await departureRepository.releaseSpot(departureId, 1, { session });
-
     const updated = await this.applyRemoval(cart._id, 1, departure.price, session);
     return this.populate(updated, session);
   }
@@ -180,10 +169,6 @@ class CartService {
         "CART_ITEM_CHANGED"
       );
     }
-
-    await departureRepository.releaseSpot(item.departure, deleted.quantity, {
-      session
-    });
 
     return this.applyRemoval(cartId, deleted.quantity, price, session);
   }

@@ -1,9 +1,9 @@
-const paymentService = require("../services/payment.service");
+const checkoutService = require("../services/checkout.service");
 
 class PaymentController {
   async createIntent(req, res, next) {
     try {
-      const intent = await paymentService.createIntent(
+      const intent = await checkoutService.createPaymentIntent(
         req.user.id,
         req.params.orderId
       );
@@ -15,7 +15,7 @@ class PaymentController {
 
   async confirm(req, res, next) {
     try {
-      const order = await paymentService.confirm(
+      const order = await checkoutService.confirmPayment(
         req.user.id,
         req.params.orderId
       );

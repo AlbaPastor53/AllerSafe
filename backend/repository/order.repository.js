@@ -24,6 +24,13 @@ class OrderRepository {
     });
   }
 
+  async findPendingCreatedBefore(date) {
+    return Order.find({
+      status: "pending",
+      created_at: { $lte: date }
+    }).sort({ created_at: 1 });
+  }
+
   async updateStatusById(id, status, { session = null } = {}) {
     return Order.findOneAndUpdate(
       { _id: id },

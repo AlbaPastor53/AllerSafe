@@ -80,6 +80,24 @@ class DepartureRepository {
     );
   }
 
+  async reserveSpots(id, quantity, { session = null } = {}) {
+    if (!Number.isInteger(quantity) || quantity <= 0) return null;
+
+    return Departure.findOneAndUpdate(
+      {
+        _id: id,
+        deleted_at: null,
+        is_active: true,
+        status: "scheduled",
+        $expr: {
+          $gte: [{ $subtract: ["$capacity", "$booked_participants"] }, quantity]
+        }
+      },
+      { $inc: { booked_participants: quantity } },
+      withSession({ new: true, runValidators: true }, session)
+    );
+  }
+
   async releaseSpot(id, quantity = 1, { session = null } = {}) {
     return Departure.findOneAndUpdate(
       { _id: id, booked_participants: { $gte: quantity } },

@@ -295,16 +295,25 @@ import { ReviewSummary } from '../../components/review-summary/review-summary';
                       "
                       [disabled]="
                         reservingId() === departure._id ||
-                        isReserved(departure._id)
+                        isReserved(departure._id) ||
+                        !isDepartureAvailable(departure)
                       "
                       [attr.aria-label]="
                         isReserved(departure._id)
                           ? 'Ya guardada en el carrito'
-                          : 'Reservar salida'
+                          : !isDepartureAvailable(departure)
+                            ? 'Salida sin plazas disponibles'
+                            : 'Reservar salida'
                       "
                       (click)="reserve(departure)"
                     >
-                      {{ isReserved(departure._id) ? 'Ya en el carrito' : 'Reservar' }}
+                      {{
+                        isReserved(departure._id)
+                          ? 'Ya en el carrito'
+                          : !isDepartureAvailable(departure)
+                            ? 'Sin plazas'
+                            : 'Reservar'
+                      }}
                     </button>
                   </div>
                 </li>
@@ -566,6 +575,14 @@ export class ShopDetail {
   /** Vuelve a la página anterior (la lista conserva sus filtros en la URL). */
   protected goBack(): void {
     this.routerLocation.back();
+  }
+
+  protected isDepartureAvailable(departure: Departure): boolean {
+    return (
+      departure.status === 'scheduled' &&
+      departure.is_active &&
+      this.departureAvailableSpots(departure) > 0
+    );
   }
 
   protected departureDateLabel(departure: Departure): string {

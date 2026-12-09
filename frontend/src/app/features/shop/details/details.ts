@@ -7,6 +7,7 @@ import {
 import { CartItem } from '../../../core/models/cart.model';
 import {
   Departure,
+  departureAvailableSpots,
   departureEventName
 } from '../../../core/models/departure.model';
 import { EventImage } from '../../../core/models/event-image.model';
@@ -67,7 +68,7 @@ import {
                 <p class="mt-1 text-sm text-[#A99C8E]">
                   {{ formatDate(item.departure.start_datetime) }} ·
                   {{ formatTime(item.departure.start_datetime) }} ·
-                  {{ item.capacity }} plazas
+                  {{ item.departure.booked_participants }}/{{ item.departure.capacity }} plazas ocupadas
                 </p>
               </div>
             </div>
@@ -107,7 +108,7 @@ import {
                 <button
                   type="button"
                   class="button-secondary px-3 py-1 text-base leading-none"
-                  [disabled]="busy()"
+                  [disabled]="busy() || item.quantity >= availableSpots(item.departure)"
                   [attr.aria-label]="
                     'Sumar una reserva de ' + departureEventName(item.departure)
                   "
@@ -144,6 +145,7 @@ export class Details {
   readonly remove = output<string>();
 
   protected readonly departureEventName = departureEventName;
+  protected readonly availableSpots = departureAvailableSpots;
   protected readonly formatDate = formatDate;
   protected readonly formatTime = formatTime;
   protected readonly formatPrice = formatPrice;

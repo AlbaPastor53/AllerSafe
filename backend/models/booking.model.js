@@ -16,6 +16,19 @@ const participantSchema = new mongoose.Schema(
       trim: true,
       maxlength: 80
     },
+    email: {
+      type: String,
+      default: "",
+      trim: true,
+      lowercase: true,
+      maxlength: 120
+    },
+    phone: {
+      type: String,
+      default: "",
+      trim: true,
+      maxlength: 30
+    },
     allergies: {
       type: [String],
       default: []

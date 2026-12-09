@@ -8,6 +8,17 @@ const participantSchema = z
     departure: objectId,
     first_name: z.string().trim().min(1, "El nombre es obligatorio").max(80),
     last_name: z.string().trim().max(80).default(""),
+    email: z
+      .string()
+      .trim()
+      .email("El correo electrónico no es válido")
+      .max(120),
+    phone: z
+      .string()
+      .trim()
+      .min(6, "El teléfono es obligatorio")
+      .max(30)
+      .regex(/^[+]?[\d\s().-]{6,30}$/, "El teléfono no es válido"),
     allergies: z
       .array(z.string().trim().min(1).max(80))
       .max(30, "No se pueden indicar más de 30 alergias")

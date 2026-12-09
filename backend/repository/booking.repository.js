@@ -18,7 +18,7 @@ function withSession(options, session) {
 class BookingRepository {
   async createMany(documents, { session = null } = {}) {
     if (session) {
-      return Booking.create(documents, { session });
+      return Booking.create(documents, { session, ordered: true });
     }
 
     return Booking.create(documents);
@@ -36,10 +36,28 @@ class BookingRepository {
       .populate(BOOKING_POPULATE);
   }
 
+  async findByDepartureId(departureId, { session = null } = {}) {
+    return Booking.find(
+      { departure: departureId },
+      null,
+      withSession({}, session)
+    )
+      .sort({ created_at: -1 })
+      .populate(BOOKING_POPULATE);
+  }
+
   async findAll({ session = null } = {}) {
     return Booking.find({}, null, withSession({}, session))
       .sort({ created_at: -1 })
       .populate(BOOKING_POPULATE);
+  }
+
+  async findPendingByOrderId(orderId, { session = null } = {}) {
+    return Booking.find(
+      { order: orderId, status: "pending" },
+      null,
+      withSession({}, session)
+    );
   }
 
   async findByOrderId(orderId, { session = null } = {}) {

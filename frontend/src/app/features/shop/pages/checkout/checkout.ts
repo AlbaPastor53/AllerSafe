@@ -9,7 +9,6 @@ import {
   signal,
   viewChild
 } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { loadStripe } from '@stripe/stripe-js';
@@ -41,7 +40,7 @@ import {
 import { Details } from '../../details/details';
 import { environment } from '../../../../../environments/environment';
 
-type Step = 1 | 2 | 3 | 4 | 5;
+type Step = 1 | 2 | 3 | 4;
 
 interface StepDefinition {
   id: Step;
@@ -49,12 +48,30 @@ interface StepDefinition {
   short: string;
 }
 
-interface ExtraParticipant {
+interface CheckoutAttendee {
   key: string;
+  departureId: string;
   eventName: string;
   start_datetime: string;
+  seatIndex: number;
   first_name: string;
   last_name: string;
+  email: string;
+  phone: string;
+}
+
+interface AttendeeGroup {
+  departureId: string;
+  eventName: string;
+  start_datetime: string;
+  attendees: CheckoutAttendee[];
+}
+
+interface CustomerDefaults {
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone: string;
 }
 
 interface ConfirmationItem {
@@ -66,14 +83,18 @@ interface ConfirmationItem {
   lineTotal: number;
 }
 
+interface ConfirmationAttendee {
+  name: string;
+  email: string;
+  phone: string;
+  eventName: string;
+  date: string;
+  time: string;
+}
+
 interface ConfirmationSnapshot {
   items: ConfirmationItem[];
-  assistantName: string;
-  assistantEmail: string;
-  assistantPhone: string;
-  extraNames: string[];
-  modality: string;
-  locations: string[];
+  attendees: ConfirmationAttendee[];
   paymentMethodLabel: string;
 }
 
@@ -91,13 +112,13 @@ interface PendingPayment {
 const CHECKOUT_STEPS: StepDefinition[] = [
   { id: 1, label: 'Tu cesta', short: 'Cesta' },
   { id: 2, label: 'Datos del asistente', short: 'Asistente' },
-  { id: 3, label: 'Modalidad y acceso', short: 'Acceso' },
-  { id: 4, label: 'Método de pago', short: 'Pago' },
-  { id: 5, label: 'Resumen', short: 'Resumen' }
+  { id: 3, label: 'Método de pago', short: 'Pago' },
+  { id: 4, label: 'Resumen', short: 'Resumen' }
 ];
 
 const PENDING_CHECKOUT_KEY = 'allersafe.pendingCheckout';
 const PHONE_PATTERN = /^[+]?[\d\s().-]{6,30}$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 @Component({
   selector: 'app-checkout',
@@ -105,7 +126,6 @@ const PHONE_PATTERN = /^[+]?[\d\s().-]{6,30}$/;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
-    ReactiveFormsModule,
     Details,
     SkeletonLoader,
     ErrorState,
@@ -148,19 +168,18 @@ const PHONE_PATTERN = /^[+]?[\d\s().-]{6,30}$/;
                 </ul>
               </div>
               <div>
-                <p class="text-xs font-semibold uppercase tracking-wider text-[#D6E0B8]/70">Asistente</p>
-                <p>{{ snapshot.assistantName }} · {{ snapshot.assistantEmail }} · {{ snapshot.assistantPhone }}</p>
-                @if (snapshot.extraNames.length > 0) {
-                  <p class="mt-1">Otros asistentes: {{ snapshot.extraNames.join(', ') }}</p>
-                }
-              </div>
-              <div>
-                <p class="text-xs font-semibold uppercase tracking-wider text-[#D6E0B8]/70">Modalidad y acceso</p>
-                <p>{{ snapshot.modality }}</p>
-                @if (snapshot.locations.length > 0) {
-                  <p>Ubicación: {{ snapshot.locations.join(', ') }}</p>
-                }
-                <p class="mt-1">Consulta tu reserva en «Mis reservas».</p>
+                <p class="text-xs font-semibold uppercase tracking-wider text-[#D6E0B8]/70">Asistentes</p>
+                <ul class="mt-2 space-y-2">
+                  @for (attendee of snapshot.attendees; track $index) {
+                    <li>
+                      <p class="font-medium">{{ attendee.name }}</p>
+                      <p class="text-[#D6E0B8]/80">
+                        {{ attendee.eventName }} · {{ attendee.date }} {{ attendee.time }}
+                      </p>
+                      <p class="text-[#D6E0B8]/80">{{ attendee.email }} · {{ attendee.phone }}</p>
+                    </li>
+                  }
+                </ul>
               </div>
               <div>
                 <p class="text-xs font-semibold uppercase tracking-wider text-[#D6E0B8]/70">Pago</p>
@@ -198,10 +217,14 @@ const PHONE_PATTERN = /^[+]?[\d\s().-]{6,30}$/;
                 }
               </ul>
             </div>
-            @if (resume.snapshot.extraNames.length > 0) {
+            @if (resume.snapshot.attendees.length > 0) {
               <div>
                 <p class="text-xs font-semibold uppercase tracking-wider text-[#A99C8E]">Asistentes</p>
-                <p>{{ resume.snapshot.assistantName }} · {{ resume.snapshot.extraNames.join(', ') }}</p>
+                <ul class="mt-2 space-y-1">
+                  @for (attendee of resume.snapshot.attendees; track $index) {
+                    <li>{{ attendee.name }} · {{ attendee.eventName }} ({{ attendee.date }} {{ attendee.time }})</li>
+                  }
+                </ul>
               </div>
             }
           </div>
@@ -312,7 +335,7 @@ const PHONE_PATTERN = /^[+]?[\d\s().-]{6,30}$/;
               a introducirlos antes de pagar.
             -->
             <section
-              [class.hidden]="step() !== 4"
+              [class.hidden]="step() !== 3"
               class="rounded-2xl border border-[#4A3827] bg-[#24170F] p-6"
             >
               <h2 class="text-lg font-semibold text-[#F5F0E6]">Pago con tarjeta</h2>
@@ -376,149 +399,79 @@ const PHONE_PATTERN = /^[+]?[\d\s().-]{6,30}$/;
                 <section class="rounded-2xl border border-[#4A3827] bg-[#24170F] p-6">
                   <h2 class="text-lg font-semibold text-[#F5F0E6]">Datos del asistente</h2>
                   <p class="mt-1 text-sm text-[#A99C8E]">
-                    Usaremos estos datos para identificar la reserva. El correo y el teléfono no se almacenan en el pedido.
+                    Indica los datos de cada asistente. El primer asistente de cada salida se rellena con tus datos, pero puedes modificarlo.
                   </p>
 
-                  <form [formGroup]="assistantForm" (ngSubmit)="next()" class="mt-5 grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <label class="form-label" for="assistant_first_name">Nombre *</label>
-                      <input
-                        id="assistant_first_name"
-                        class="form-input"
-                        formControlName="first_name"
-                        maxlength="80"
-                        (input)="clearStepError()"
-                      />
-                      @if (assistantErrorFor('first_name'); as error) {
-                        <p class="mt-1 text-sm text-[#F0BDB2]">{{ error }}</p>
-                      }
-                    </div>
-                    <div>
-                      <label class="form-label" for="assistant_last_name">Apellidos *</label>
-                      <input
-                        id="assistant_last_name"
-                        class="form-input"
-                        formControlName="last_name"
-                        maxlength="80"
-                        (input)="clearStepError()"
-                      />
-                      @if (assistantErrorFor('last_name'); as error) {
-                        <p class="mt-1 text-sm text-[#F0BDB2]">{{ error }}</p>
-                      }
-                    </div>
-                    <div>
-                      <label class="form-label" for="assistant_email">Correo electrónico *</label>
-                      <input
-                        id="assistant_email"
-                        type="email"
-                        class="form-input"
-                        formControlName="email"
-                        maxlength="120"
-                        (input)="clearStepError()"
-                      />
-                      @if (assistantErrorFor('email'); as error) {
-                        <p class="mt-1 text-sm text-[#F0BDB2]">{{ error }}</p>
-                      }
-                    </div>
-                    <div>
-                      <label class="form-label" for="assistant_phone">Teléfono *</label>
-                      <input
-                        id="assistant_phone"
-                        type="tel"
-                        class="form-input"
-                        formControlName="phone"
-                        maxlength="30"
-                        (input)="clearStepError()"
-                      />
-                      @if (assistantErrorFor('phone'); as error) {
-                        <p class="mt-1 text-sm text-[#F0BDB2]">{{ error }}</p>
-                      }
-                    </div>
-                  </form>
-
-                  @if (extraParticipants().length > 0) {
-                    <div class="mt-6 space-y-4">
-                      <div>
-                        <h3 class="text-base font-semibold text-[#F5F0E6]">Otros asistentes</h3>
-                        <p class="mt-1 text-sm text-[#A99C8E]">
-                          Indica el nombre y los apellidos de cada plaza adicional.
-                        </p>
-                      </div>
-                      @for (extra of extraParticipants(); track extra.key; let index = $index) {
-                        <div class="rounded-xl border border-[#4A3827] bg-[#1B130D] p-4">
-                          <p class="text-sm font-semibold text-[#F5F0E6]">Asistente {{ index + 2 }}</p>
+                  <div class="mt-5 space-y-6">
+                    @for (group of attendeeGroups(); track group.departureId) {
+                      <div class="space-y-4">
+                        <div class="rounded-xl border border-[#5A4530] bg-[#1B130D] px-4 py-3">
+                          <p class="text-sm font-semibold text-[#F5F0E6]">{{ group.eventName }}</p>
                           <p class="text-xs text-[#A99C8E]">
-                            {{ extra.eventName }} · {{ formatDate(extra.start_datetime) }} ·
-                            {{ formatTime(extra.start_datetime) }}
+                            {{ formatDate(group.start_datetime) }} · {{ formatTime(group.start_datetime) }}
                           </p>
-                          <div class="mt-3 grid gap-3 sm:grid-cols-2">
-                            <div>
-                              <label class="form-label" [for]="'extra_first_name_' + index">Nombre *</label>
-                              <input
-                                [id]="'extra_first_name_' + index"
-                                class="form-input"
-                                maxlength="80"
-                                [value]="extra.first_name"
-                                (input)="updateExtra(index, 'first_name', $event)"
-                              />
-                            </div>
-                            <div>
-                              <label class="form-label" [for]="'extra_last_name_' + index">Apellidos *</label>
-                              <input
-                                [id]="'extra_last_name_' + index"
-                                class="form-input"
-                                maxlength="80"
-                                [value]="extra.last_name"
-                                (input)="updateExtra(index, 'last_name', $event)"
-                              />
+                        </div>
+
+                        @for (attendee of group.attendees; track attendee.key; let i = $index) {
+                          <div class="rounded-xl border border-[#4A3827] bg-[#1B130D] p-4">
+                            <p class="text-sm font-semibold text-[#F5F0E6]">Asistente {{ i + 1 }}</p>
+                            <p class="text-xs text-[#A99C8E]">
+                              {{ group.eventName }} · {{ formatDate(group.start_datetime) }} · {{ formatTime(group.start_datetime) }}
+                            </p>
+
+                            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                              <div>
+                                <label class="form-label" [for]="'attendee_first_name_' + attendee.key">Nombre *</label>
+                                <input
+                                  [id]="'attendee_first_name_' + attendee.key"
+                                  class="form-input"
+                                  maxlength="80"
+                                  [value]="attendee.first_name"
+                                  (input)="updateAttendee(attendee.key, 'first_name', $event)"
+                                />
+                              </div>
+                              <div>
+                                <label class="form-label" [for]="'attendee_last_name_' + attendee.key">Apellidos *</label>
+                                <input
+                                  [id]="'attendee_last_name_' + attendee.key"
+                                  class="form-input"
+                                  maxlength="80"
+                                  [value]="attendee.last_name"
+                                  (input)="updateAttendee(attendee.key, 'last_name', $event)"
+                                />
+                              </div>
+                              <div>
+                                <label class="form-label" [for]="'attendee_email_' + attendee.key">Correo electrónico *</label>
+                                <input
+                                  [id]="'attendee_email_' + attendee.key"
+                                  type="email"
+                                  class="form-input"
+                                  maxlength="120"
+                                  [value]="attendee.email"
+                                  (input)="updateAttendee(attendee.key, 'email', $event)"
+                                />
+                              </div>
+                              <div>
+                                <label class="form-label" [for]="'attendee_phone_' + attendee.key">Teléfono *</label>
+                                <input
+                                  [id]="'attendee_phone_' + attendee.key"
+                                  type="tel"
+                                  class="form-input"
+                                  maxlength="30"
+                                  [value]="attendee.phone"
+                                  (input)="updateAttendee(attendee.key, 'phone', $event)"
+                                />
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      }
-                    </div>
-                  }
-                </section>
-              }
-
-              @case (3) {
-                <section class="rounded-2xl border border-[#4A3827] bg-[#24170F] p-6">
-                  <h2 class="text-lg font-semibold text-[#F5F0E6]">Modalidad y acceso</h2>
-                  <p class="mt-1 text-sm text-[#A99C8E]">
-                    Esta experiencia se imparte de forma presencial en el aula.
-                  </p>
-
-                  <div class="mt-5 rounded-xl border border-brand/60 bg-brand/10 p-4">
-                    <div class="flex items-start gap-3">
-                      <span class="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand text-xs font-bold text-gray-950">✓</span>
-                      <div>
-                        <p class="font-semibold text-[#F5F0E6]">Presencial en el aula</p>
-                        <p class="mt-1 text-sm text-[#A99C8E]">
-                          Asistirás a la experiencia en la ubicación indicada para cada salida.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="mt-5 space-y-2">
-                    @for (item of items(); track item._id) {
-                      <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#4A3827] px-4 py-3 text-sm">
-                        <span class="text-[#F5F0E6]">{{ departureEventName(item.departure) }}</span>
-                        <span class="text-[#A99C8E]">{{ locationName(item.departure) }}</span>
+                        }
                       </div>
                     }
                   </div>
-
-                  <div class="mt-5 rounded-xl border border-[#4A3827] bg-[#1B130D] p-4">
-                    <p class="font-semibold text-[#F5F0E6]">Acceso a tu reserva</p>
-                    <p class="mt-1 text-sm text-[#A99C8E]">
-                      Al finalizar la compra, tu reserva aparecerá en «Mis reservas» dentro de tu perfil.
-                      Desde allí podrás consultar los detalles y el estado de cada plaza.
-                    </p>
-                  </div>
                 </section>
               }
 
-              @case (5) {
+              @case (4) {
                 <section class="space-y-4">
                   <div class="rounded-2xl border border-[#4A3827] bg-[#24170F] p-6">
                     <div class="flex items-center justify-between gap-3">
@@ -544,34 +497,32 @@ const PHONE_PATTERN = /^[+]?[\d\s().-]{6,30}$/;
 
                   <div class="rounded-2xl border border-[#4A3827] bg-[#24170F] p-6">
                     <div class="flex items-center justify-between gap-3">
-                      <h2 class="text-lg font-semibold text-[#F5F0E6]">Asistente</h2>
+                      <h2 class="text-lg font-semibold text-[#F5F0E6]">Asistentes</h2>
                       <button type="button" class="text-sm text-[#E0BD78] hover:underline" (click)="goTo(2)">Editar</button>
                     </div>
-                    <div class="mt-3 space-y-1 text-sm">
-                      <p class="font-medium text-[#F5F0E6]">{{ assistantName() }}</p>
-                      <p class="text-[#A99C8E]">
-                        {{ assistantForm.controls.email.value }} · {{ assistantForm.controls.phone.value }}
-                      </p>
-                      @if (extraParticipants().length > 0) {
-                        <p class="text-[#A99C8E]">Otros asistentes: {{ extraNames().join(', ') }}</p>
+                    <div class="mt-3 space-y-3">
+                      @for (group of attendeeGroups(); track group.departureId) {
+                        <div>
+                          <p class="text-sm font-medium text-[#F5F0E6]">{{ group.eventName }}</p>
+                          <p class="text-xs text-[#A99C8E]">
+                            {{ formatDate(group.start_datetime) }} · {{ formatTime(group.start_datetime) }}
+                          </p>
+                          <ul class="mt-2 space-y-1 text-sm text-[#A99C8E]">
+                            @for (attendee of group.attendees; track attendee.key; let i = $index) {
+                              <li>
+                                Asistente {{ i + 1 }}: {{ attendeeName(attendee) }} · {{ attendee.email }} · {{ attendee.phone }}
+                              </li>
+                            }
+                          </ul>
+                        </div>
                       }
                     </div>
                   </div>
 
                   <div class="rounded-2xl border border-[#4A3827] bg-[#24170F] p-6">
                     <div class="flex items-center justify-between gap-3">
-                      <h2 class="text-lg font-semibold text-[#F5F0E6]">Modalidad y acceso</h2>
-                      <button type="button" class="text-sm text-[#E0BD78] hover:underline" (click)="goTo(3)">Editar</button>
-                    </div>
-                    <p class="mt-3 text-sm text-[#F5F0E6]">Presencial en el aula</p>
-                    <p class="text-sm text-[#A99C8E]">{{ locations().join(' · ') }}</p>
-                    <p class="mt-1 text-sm text-[#A99C8E]">Acceso disponible en «Mis reservas».</p>
-                  </div>
-
-                  <div class="rounded-2xl border border-[#4A3827] bg-[#24170F] p-6">
-                    <div class="flex items-center justify-between gap-3">
                       <h2 class="text-lg font-semibold text-[#F5F0E6]">Método de pago</h2>
-                      <button type="button" class="text-sm text-[#E0BD78] hover:underline" (click)="goTo(4)">Editar</button>
+                      <button type="button" class="text-sm text-[#E0BD78] hover:underline" (click)="goTo(3)">Editar</button>
                     </div>
                     <p class="mt-3 text-sm text-[#F5F0E6]">Tarjeta (Stripe)</p>
                     <p class="text-sm text-[#A99C8E]">
@@ -678,7 +629,6 @@ export class Checkout implements OnInit, OnDestroy {
   private checkoutAttempt: { fingerprint: string; key: string } | null = null;
   private readonly auth = inject(AuthStore);
   private readonly profileService = inject(ProfileService);
-  private readonly fb = inject(FormBuilder);
 
   private readonly stripeCardElement =
     viewChild<ElementRef<HTMLDivElement>>('stripeCardElement');
@@ -701,7 +651,13 @@ export class Checkout implements OnInit, OnDestroy {
   protected readonly submitError = signal<string | null>(null);
   protected readonly confirmed = signal<Order | null>(null);
   protected readonly confirmation = signal<ConfirmationSnapshot | null>(null);
-  protected readonly extraParticipants = signal<ExtraParticipant[]>([]);
+  protected readonly attendees = signal<CheckoutAttendee[]>([]);
+  protected readonly customerDefaults = signal<CustomerDefaults>({
+    first_name: '',
+    last_name: '',
+    email: '',
+    phone: ''
+  });
 
   protected readonly pendingOrder = signal<Order | null>(null);
   protected readonly pendingResume = signal<PendingPayment | null>(null);
@@ -713,26 +669,33 @@ export class Checkout implements OnInit, OnDestroy {
   protected readonly cardElementError = signal<string | null>(null);
   protected readonly cardElementReady = signal(false);
 
-  protected readonly assistantForm = this.fb.nonNullable.group({
-    first_name: ['', [Validators.required, Validators.maxLength(80)]],
-    last_name: ['', [Validators.required, Validators.maxLength(80)]],
-    email: ['', [Validators.required, Validators.email, Validators.maxLength(120)]],
-    phone: ['', [Validators.required, Validators.pattern(PHONE_PATTERN)]]
-  });
-
   protected readonly items = computed(() => this.store.cart()?.items ?? []);
 
-  protected readonly locations = computed(() => {
-    const names = new Set<string>();
-    for (const item of this.items()) {
-      names.add(this.locationName(item.departure));
+  protected readonly attendeeGroups = computed<AttendeeGroup[]>(() => {
+    const groups: AttendeeGroup[] = [];
+    const byDeparture = new Map<string, AttendeeGroup>();
+
+    for (const attendee of this.attendees()) {
+      let group = byDeparture.get(attendee.departureId);
+      if (!group) {
+        group = {
+          departureId: attendee.departureId,
+          eventName: attendee.eventName,
+          start_datetime: attendee.start_datetime,
+          attendees: []
+        };
+        byDeparture.set(attendee.departureId, group);
+        groups.push(group);
+      }
+      group.attendees.push(attendee);
     }
-    return [...names];
+
+    return groups;
   });
 
   protected readonly primaryLabel = computed(() => {
     if (this.submitting()) return 'Procesando...';
-    return this.step() === 5 ? 'Confirmar y pagar' : 'Continuar';
+    return this.step() === 4 ? 'Confirmar y pagar' : 'Continuar';
   });
 
   protected readonly primaryDisabled = computed(
@@ -765,7 +728,7 @@ export class Checkout implements OnInit, OnDestroy {
     this.submitError.set(null);
     this.stepError.set(null);
     await this.store.load();
-    this.syncExtraParticipants();
+    this.syncAttendees();
   }
 
   protected async increase(departureId: string): Promise<void> {
@@ -781,11 +744,11 @@ export class Checkout implements OnInit, OnDestroy {
   }
 
   protected goTo(step: number): void {
-    if (step < 1 || step > 5 || step > this.maxStep()) return;
+    if (step < 1 || step > 4 || step > this.maxStep()) return;
     this.step.set(step as Step);
     this.stepError.set(null);
     this.submitError.set(null);
-    if (step === 4) this.scheduleCardMount();
+    if (step === 3) this.scheduleCardMount();
     this.scrollTop();
   }
 
@@ -793,7 +756,7 @@ export class Checkout implements OnInit, OnDestroy {
     if (this.submitting()) return;
     if (!this.validateCurrentStep()) return;
 
-    if (this.step() === 5) {
+    if (this.step() === 4) {
       void this.submit();
       return;
     }
@@ -803,7 +766,7 @@ export class Checkout implements OnInit, OnDestroy {
     this.maxStep.set(Math.max(this.maxStep(), nextStep) as Step);
     this.stepError.set(null);
     this.submitError.set(null);
-    if (nextStep === 4) this.scheduleCardMount();
+    if (nextStep === 3) this.scheduleCardMount();
     this.scrollTop();
   }
 
@@ -813,7 +776,7 @@ export class Checkout implements OnInit, OnDestroy {
     this.step.set(previous);
     this.stepError.set(null);
     this.submitError.set(null);
-    if (previous === 4) this.scheduleCardMount();
+    if (previous === 3) this.scheduleCardMount();
     this.scrollTop();
   }
 
@@ -829,15 +792,15 @@ export class Checkout implements OnInit, OnDestroy {
     if (this.stepError()) this.stepError.set(null);
   }
 
-  protected updateExtra(
-    index: number,
-    field: 'first_name' | 'last_name',
+  protected updateAttendee(
+    key: string,
+    field: 'first_name' | 'last_name' | 'email' | 'phone',
     event: Event
   ): void {
     const value = (event.target as HTMLInputElement).value;
-    this.extraParticipants.set(
-      this.extraParticipants().map((participant, current) =>
-        current === index ? { ...participant, [field]: value } : participant
+    this.attendees.set(
+      this.attendees().map((attendee) =>
+        attendee.key === key ? { ...attendee, [field]: value } : attendee
       )
     );
     this.clearStepError();
@@ -850,44 +813,12 @@ export class Checkout implements OnInit, OnDestroy {
     this.resumeError.set(null);
   }
 
-  protected assistantErrorFor(
-    name: 'first_name' | 'last_name' | 'email' | 'phone'
-  ): string | null {
-    const control = this.assistantForm.controls[name];
-    if (!control || !control.touched || control.valid) return null;
-    if (control.hasError('required')) return 'Este campo es obligatorio.';
-    if (control.hasError('email')) return 'Introduce un correo electrónico válido.';
-    if (control.hasError('pattern')) return 'Introduce un teléfono válido.';
-    if (control.hasError('maxlength')) return 'El valor es demasiado largo.';
-    return 'Valor no válido.';
-  }
-
-  protected locationName(departure: Departure): string {
-    const event = departure.event;
-    if (!event || typeof event === 'string') return 'Ubicación por confirmar';
-    const location = event.location;
-    if (!location) return 'Ubicación por confirmar';
-    return typeof location === 'string' ? location : location.name;
-  }
-
-  protected assistantName(): string {
-    const main = this.assistantForm.getRawValue();
-    const name = [main.first_name, main.last_name]
+  protected attendeeName(attendee: CheckoutAttendee): string {
+    const name = [attendee.first_name, attendee.last_name]
       .map((part) => part.trim())
       .filter(Boolean)
       .join(' ');
     return name || 'Asistente sin nombre';
-  }
-
-  protected extraNames(): string[] {
-    return this.extraParticipants()
-      .map((participant) =>
-        [participant.first_name, participant.last_name]
-          .map((part) => part.trim())
-          .filter(Boolean)
-          .join(' ')
-      )
-      .filter(Boolean);
   }
 
   protected paymentLabel(order: Order): string {
@@ -921,67 +852,118 @@ export class Checkout implements OnInit, OnDestroy {
   }
 
   private async prefillAssistant(): Promise<void> {
+    const defaults: CustomerDefaults = {
+      first_name: '',
+      last_name: '',
+      email: '',
+      phone: ''
+    };
+
     const user = this.auth.user();
     if (user) {
-      const parts = user.name.trim().split(/\s+/);
-      const first = parts.shift() ?? '';
-      const last = parts.join(' ');
-      this.assistantForm.patchValue({
-        first_name: first,
-        last_name: last,
-        email: user.email
-      });
+      const parts = user.name.trim().split(/\s+/).filter(Boolean);
+      defaults.first_name = parts.shift() ?? '';
+      defaults.last_name = parts.join(' ');
+      defaults.email = user.email?.trim() ?? '';
     }
 
     try {
       const profile = await firstValueFrom(this.profileService.get());
-      this.assistantForm.patchValue({
-        first_name:
-          profile.first_name?.trim() || this.assistantForm.controls.first_name.value,
-        last_name:
-          profile.last_name?.trim() || this.assistantForm.controls.last_name.value,
-        phone: profile.phone?.trim() || ''
-      });
+      defaults.first_name = profile.first_name?.trim() || defaults.first_name;
+      defaults.last_name = profile.last_name?.trim() || defaults.last_name;
+      defaults.phone = profile.phone?.trim() || defaults.phone;
     } catch {
       // El perfil es opcional: el checkout funciona sin él.
     }
+
+    this.customerDefaults.set(defaults);
+    this.applyCustomerDefaultsToEmptyFirstSeats();
   }
 
   private async mutateCart(action: () => Promise<boolean>): Promise<void> {
     if (this.cartBusy()) return;
     this.cartBusy.set(true);
     const ok = await action();
-    if (ok) this.syncExtraParticipants();
+    if (ok) this.syncAttendees();
     this.cartBusy.set(false);
   }
 
-  private syncExtraParticipants(): void {
+  private syncAttendees(): void {
     const existing = new Map(
-      this.extraParticipants().map((participant) => [participant.key, participant])
+      this.attendees().map((attendee) => [attendee.key, attendee])
     );
-    const next: ExtraParticipant[] = [];
-    let isFirstSeat = true;
+    const defaults = this.customerDefaults();
+    const next: CheckoutAttendee[] = [];
 
     for (const item of this.items()) {
+      const departureId = item.departure._id;
+      const eventName = departureEventName(item.departure);
+      const start_datetime = item.departure.start_datetime;
+
       for (let seat = 0; seat < item.quantity; seat += 1) {
-        if (isFirstSeat) {
-          isFirstSeat = false;
+        const key = `${item._id}-${seat}`;
+        const previous = existing.get(key);
+
+        if (previous) {
+          next.push({
+            ...previous,
+            departureId,
+            eventName,
+            start_datetime,
+            seatIndex: seat
+          });
           continue;
         }
-        const key = `${item._id}-${seat}`;
-        next.push(
-          existing.get(key) ?? {
-            key,
-            eventName: departureEventName(item.departure),
-            start_datetime: item.departure.start_datetime,
-            first_name: '',
-            last_name: ''
-          }
-        );
+
+        const shouldPrefill = seat === 0;
+        next.push({
+          key,
+          departureId,
+          eventName,
+          start_datetime,
+          seatIndex: seat,
+          first_name: shouldPrefill ? defaults.first_name : '',
+          last_name: shouldPrefill ? defaults.last_name : '',
+          email: shouldPrefill ? defaults.email : '',
+          phone: shouldPrefill ? defaults.phone : ''
+        });
       }
     }
 
-    this.extraParticipants.set(next);
+    this.attendees.set(next);
+  }
+
+  private applyCustomerDefaultsToEmptyFirstSeats(): void {
+    const defaults = this.customerDefaults();
+    const hasDefaults =
+      !!defaults.first_name.trim() ||
+      !!defaults.last_name.trim() ||
+      !!defaults.email.trim() ||
+      !!defaults.phone.trim();
+
+    if (!hasDefaults) return;
+
+    this.attendees.set(
+      this.attendees().map((attendee) => {
+        if (attendee.seatIndex !== 0) return attendee;
+
+        const isEmpty =
+          !attendee.first_name.trim() &&
+          !attendee.last_name.trim() &&
+          !attendee.email.trim() &&
+          !attendee.phone.trim();
+
+        if (!isEmpty) return attendee;
+
+        return {
+          ...attendee,
+          first_name: defaults.first_name,
+          last_name: defaults.last_name,
+          email: defaults.email,
+          phone: defaults.phone
+        };
+      })
+    );
   }
 
   private validateCurrentStep(): boolean {
@@ -996,24 +978,40 @@ export class Checkout implements OnInit, OnDestroy {
     }
 
     if (this.step() === 2) {
-      this.assistantForm.markAllAsTouched();
-      if (this.assistantForm.invalid) {
-        this.stepError.set('Revisa los datos del asistente.');
+      const attendees = this.attendees();
+      if (attendees.length === 0) {
+        this.stepError.set('No hay asistentes para esta reserva.');
         return false;
       }
-      if (
-        this.extraParticipants().some(
-          (participant) => !participant.first_name.trim() || !participant.last_name.trim()
-        )
-      ) {
-        this.stepError.set('Indica el nombre y los apellidos de cada asistente adicional.');
-        return false;
+
+      for (const attendee of attendees) {
+        const firstName = attendee.first_name.trim();
+        const lastName = attendee.last_name.trim();
+        const email = attendee.email.trim();
+        const phone = attendee.phone.trim();
+
+        if (!firstName || !lastName || !email || !phone) {
+          this.stepError.set(
+            'Completa nombre, apellidos, correo y teléfono de cada asistente.'
+          );
+          return false;
+        }
+
+        if (!EMAIL_PATTERN.test(email)) {
+          this.stepError.set('Revisa el correo electrónico de cada asistente.');
+          return false;
+        }
+
+        if (!PHONE_PATTERN.test(phone)) {
+          this.stepError.set('Revisa el teléfono de cada asistente.');
+          return false;
+        }
       }
+
       return true;
     }
 
-    if (this.step() === 3) return true;
-    if (this.step() === 4) return this.validatePayment();
+    if (this.step() === 3) return this.validatePayment();
 
     return true;
   }
@@ -1040,41 +1038,19 @@ export class Checkout implements OnInit, OnDestroy {
   }
 
   private buildParticipants(): CheckoutParticipant[] {
-    const main = this.assistantForm.getRawValue();
-    const extras = this.extraParticipants();
-    const participants: CheckoutParticipant[] = [];
-    let isFirstSeat = true;
-    let extraIndex = 0;
-
-    for (const item of this.items()) {
-      for (let seat = 0; seat < item.quantity; seat += 1) {
-        const participant = isFirstSeat
-          ? { first_name: main.first_name, last_name: main.last_name }
-          : {
-              first_name: extras[extraIndex]?.first_name ?? '',
-              last_name: extras[extraIndex]?.last_name ?? ''
-            };
-
-        if (!isFirstSeat) extraIndex += 1;
-
-        participants.push({
-          departure: item.departure._id,
-          first_name: participant.first_name.trim(),
-          last_name: participant.last_name.trim(),
-          allergies: [],
-          dietary_restrictions: [],
-          notes: ''
-        });
-
-        isFirstSeat = false;
-      }
-    }
-
-    return participants;
+    return this.attendees().map((attendee) => ({
+      departure: attendee.departureId,
+      first_name: attendee.first_name.trim(),
+      last_name: attendee.last_name.trim(),
+      email: attendee.email.trim(),
+      phone: attendee.phone.trim(),
+      allergies: [],
+      dietary_restrictions: [],
+      notes: ''
+    }));
   }
 
   private buildSnapshot(): ConfirmationSnapshot {
-    const main = this.assistantForm.getRawValue();
     return {
       items: this.items().map((item) => ({
         name: departureEventName(item.departure),
@@ -1084,12 +1060,14 @@ export class Checkout implements OnInit, OnDestroy {
         unitPrice: item.departure.price,
         lineTotal: item.quantity * item.departure.price
       })),
-      assistantName: this.assistantName(),
-      assistantEmail: main.email.trim(),
-      assistantPhone: main.phone.trim(),
-      extraNames: this.extraNames(),
-      modality: 'Presencial en el aula',
-      locations: this.locations(),
+      attendees: this.attendees().map((attendee) => ({
+        name: this.attendeeName(attendee),
+        email: attendee.email.trim(),
+        phone: attendee.phone.trim(),
+        eventName: attendee.eventName,
+        date: formatDate(attendee.start_datetime),
+        time: formatTime(attendee.start_datetime)
+      })),
       paymentMethodLabel: 'Tarjeta (Stripe)'
     };
   }
@@ -1097,26 +1075,13 @@ export class Checkout implements OnInit, OnDestroy {
   private async submit(): Promise<void> {
     if (this.submitting()) return;
 
-    this.assistantForm.markAllAsTouched();
-    if (this.assistantForm.invalid) {
-      this.step.set(2);
-      this.stepError.set('Revisa los datos del asistente.');
-      return;
-    }
-
-    if (
-      this.extraParticipants().some(
-        (participant) => !participant.first_name.trim() || !participant.last_name.trim()
-      )
-    ) {
-      this.step.set(2);
-      this.stepError.set('Indica el nombre y los apellidos de cada asistente adicional.');
+    if (!this.validateCurrentStep() && this.step() === 2) {
       return;
     }
 
     if (!this.validatePayment()) {
-      this.step.set(4);
-      this.maxStep.set(Math.max(this.maxStep(), 4) as Step);
+      this.step.set(3);
+      this.maxStep.set(Math.max(this.maxStep(), 3) as Step);
       this.scheduleCardMount();
       return;
     }
@@ -1127,7 +1092,7 @@ export class Checkout implements OnInit, OnDestroy {
     }
 
     const participants = this.buildParticipants();
-    if (participants.some((participant) => !participant.first_name)) {
+    if (participants.some((participant) => !participant.first_name || !participant.email || !participant.phone)) {
       this.step.set(2);
       this.stepError.set('Faltan datos de algún asistente.');
       return;
@@ -1247,7 +1212,7 @@ export class Checkout implements OnInit, OnDestroy {
     this.submitError.set(null);
     this.stepError.set(null);
     this.resumeError.set(null);
-    this.step.set(5);
+    this.step.set(4);
     void this.store.load();
     this.scrollTop();
   }
@@ -1331,6 +1296,12 @@ export class Checkout implements OnInit, OnDestroy {
         typeof parsed.orderId !== 'string' ||
         !parsed.snapshot
       ) {
+        sessionStorage.removeItem(PENDING_CHECKOUT_KEY);
+        return null;
+      }
+
+      const snapshot = parsed.snapshot as Partial<ConfirmationSnapshot> | null;
+      if (!snapshot || !Array.isArray(snapshot.items) || !Array.isArray(snapshot.attendees)) {
         sessionStorage.removeItem(PENDING_CHECKOUT_KEY);
         return null;
       }

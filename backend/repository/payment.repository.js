@@ -78,6 +78,14 @@ class PaymentRepository {
       withSession({ new: true, runValidators: true }, session)
     );
   }
+
+  async markFailedById(id, { session = null } = {}) {
+    return Payment.findOneAndUpdate(
+      { _id: id, status: "pending" },
+      { $set: { status: "failed" } },
+      withSession({ new: true, runValidators: true }, session)
+    );
+  }
 }
 
 module.exports = new PaymentRepository();

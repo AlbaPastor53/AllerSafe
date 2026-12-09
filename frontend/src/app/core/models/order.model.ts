@@ -58,6 +58,8 @@ export interface CheckoutParticipant {
   departure: string;
   first_name: string;
   last_name: string;
+  email: string;
+  phone: string;
   allergies: string[];
   dietary_restrictions: string[];
   notes: string;
