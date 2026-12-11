@@ -1,6 +1,7 @@
 const hostRepository = require("../repository/host.repository");
 const userRepository = require("../repository/user.repository");
 const eventRepository = require("../repository/event.repository");
+const departureRepository = require("../repository/departure.repository");
 const AppError = require("./utils/appError");
 const { buildUniqueSlug } = require("./utils/slug");
 
@@ -87,6 +88,10 @@ class HostService {
       ? String(current.user_id._id ?? current.user_id)
       : null;
 
+    if (this.#isDeactivatingUpdate(data)) {
+      await this.#assertCanDeactivate(id);
+    }
+
     if (data.user_id && String(data.user_id) !== currentUserId) {
       const user = await userRepository.findById(data.user_id);
       if (!user) {
@@ -167,6 +172,26 @@ class HostService {
     return restored;
   }
 
+  async #assertCanDeactivate(hostId) {
+    const events = await eventRepository.findIdsByHostId(hostId);
+    const eventIds = events.map((event) => event._id);
+    const activeDepartures = await departureRepository.countActiveByEventIds(eventIds);
+
+    if (activeDepartures > 0) {
+      throw new AppError(
+        "No se puede desactivar el anfitrión porque tiene salidas activas o programadas asignadas.",
+        409,
+        "HOST_HAS_ASSIGNED_DEPARTURES"
+      );
+    }
+  }
+
+  #isDeactivatingUpdate(data) {
+    const statusDeactivates = data.status !== undefined && data.status !== "active";
+    const activeFlagDeactivates = data.is_active === false;
+    return statusDeactivates || activeFlagDeactivates;
+  }
+
   async changeStatus(id, status) {
     const host = await hostRepository.findById(id, { includeDeleted: true });
 
@@ -180,6 +205,10 @@ class HostService {
         409,
         "RECORD_DELETED"
       );
+    }
+
+    if (status !== "active") {
+      await this.#assertCanDeactivate(id);
     }
 
     const updated = await hostRepository.updateStatusById(id, status);

@@ -1,5 +1,6 @@
 const categoryRepository = require("../repository/category.repository");
 const eventRepository = require("../repository/event.repository");
+const departureRepository = require("../repository/departure.repository");
 const AppError = require("./utils/appError");
 const { buildUniqueSlug } = require("./utils/slug");
 
@@ -51,9 +52,33 @@ class CategoryService {
     });
   }
 
+  #isDeactivatingUpdate(data) {
+    const statusDeactivates = data.status !== undefined && data.status !== "active";
+    const activeFlagDeactivates = data.is_active === false;
+    return statusDeactivates || activeFlagDeactivates;
+  }
+
+  async #assertCanDeactivate(categoryId) {
+    const events = await eventRepository.findIdsByCategoryId(categoryId);
+    const eventIds = events.map((event) => event._id);
+    const activeDepartures = await departureRepository.countActiveByEventIds(eventIds);
+
+    if (activeDepartures > 0) {
+      throw new AppError(
+        "No se puede desactivar la categoría porque tiene salidas activas o programadas asignadas.",
+        409,
+        "CATEGORY_HAS_ASSIGNED_DEPARTURES"
+      );
+    }
+  }
+
   async update(id, data) {
     const current = await this.getById(id, { includeDeleted: true });
     const updateData = { ...data };
+
+    if (this.#isDeactivatingUpdate(data)) {
+      await this.#assertCanDeactivate(id);
+    }
 
     if (data.name || data.slug) {
       updateData.slug = await buildUniqueSlug(
@@ -128,6 +153,10 @@ class CategoryService {
         409,
         "RECORD_DELETED"
       );
+    }
+
+    if (status !== "active") {
+      await this.#assertCanDeactivate(id);
     }
 
     return categoryRepository.updateStatusById(id, status);

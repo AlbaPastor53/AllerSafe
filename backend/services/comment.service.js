@@ -42,6 +42,11 @@ class CommentService {
     return Promise.all(comments.map((comment) => this.populateUser(comment)));
   }
 
+  async listAllActive() {
+    const comments = await commentRepository.findAllActive();
+    return Promise.all(comments.map((comment) => this.populateUser(comment)));
+  }
+
   async getById(id) {
     const comment = await commentRepository.findById(id);
     if (!comment) {
@@ -91,8 +96,16 @@ class CommentService {
     }));
   }
 
+  async #getCommentsForScope(eventId) {
+    if (eventId) {
+      await this.assertEvent(eventId);
+      return this.listByEvent(eventId);
+    }
+    return this.listAllActive();
+  }
+
   async getSummary(eventId) {
-    const comments = await this.listByEvent(eventId);
+    const comments = await this.#getCommentsForScope(eventId);
     const stats = this.buildStats(comments);
 
     let ai = null;
@@ -115,14 +128,16 @@ class CommentService {
   }
 
   async getSentiment(eventId) {
-    const comments = await this.listByEvent(eventId);
+    const comments = await this.#getCommentsForScope(eventId);
     const stats = this.buildStats(comments);
 
     if (comments.length === 0) {
       return {
         ...stats,
         enoughData: false,
-        message: "Todavía no hay comentarios activos para analizar.",
+        message: eventId
+          ? "Todavía no hay comentarios activos para analizar."
+          : "Todavía no hay comentarios activos en ninguna experiencia.",
         analyzed: 0,
         sentiment: null,
         sentiments: SENTIMENTS.map((label) => ({

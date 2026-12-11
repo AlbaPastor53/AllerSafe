@@ -36,32 +36,23 @@ import { EventForm } from '../../components/event-form/event-form';
     template: `
         <div class="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
 
-            <nav class="mb-6 flex items-center gap-2 text-sm text-gray-500">
-
+            <nav class="mb-6 flex items-center gap-2 text-sm text-[#CFC3B2]">
                 <a
                     routerLink="/events"
-                    class="hover:text-gray-800 hover:underline"
+                    class="hover:text-[#F5F0E6] hover:underline"
                 >
                     Eventos
                 </a>
-
                 <span>/</span>
-
-                <span class="font-medium text-gray-800">
+                <span class="font-medium text-[#F5F0E6]">
                     Editar evento
                 </span>
-
             </nav>
 
             @if(loading()) {
                 <div class="animate-pulse space-y-4">
-
-                    <div class="h-6 w-1/3 rounded bg-gray-200">
-                    </div>
-
-                    <div class="h-64 rounded-2xl bg-gray-200">
-                    </div>
-
+                    <div class="h-6 w-1/3 rounded bg-[#3B2E1C]"></div>
+                    <div class="h-64 rounded-2xl bg-[#24170F] border border-[#4A3827]"></div>
                 </div>
 
             } @else if(loadError()) {
@@ -84,17 +75,15 @@ import { EventForm } from '../../components/event-form/event-form';
                 </app-empty-state>
 
             } @else {
-                <div class="mb-6">
-
-                    <h1 class="text-2xl font-semibold text-gray-900">
+                <div class="mb-6 rounded-2xl border border-[#4A3827] bg-[#24170F] p-5">
+                    <p class="text-sm font-semibold uppercase tracking-wider text-[#E0BD78]">Gestión</p>
+                    <h1 class="mt-2 text-2xl font-semibold text-[#F5F0E6]">
                         Editar evento
                     </h1>
-
-                    <p class="mt-0.5 text-sm text-gray-500">
+                    <p class="mt-1 text-sm text-[#CFC3B2]">
                         Modifica los datos de
-                        <strong>{{event()!.name}}</strong>.
+                        <strong class="text-[#F5F0E6]">{{event()!.name}}</strong>.
                     </p>
-
                 </div>
 
                 <app-event-form

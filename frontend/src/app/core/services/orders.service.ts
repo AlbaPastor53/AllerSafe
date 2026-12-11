@@ -14,9 +14,21 @@ function extractData<T>(response: ApiResponse<T> | null | undefined): T {
 export class OrdersService {
   private readonly api = inject(ApiService);
 
+  listMine(): Observable<Order[]> {
+    return this.api
+      .get<ApiResponse<Order[]>>('orders')
+      .pipe(map((response) => extractData(response) ?? []));
+  }
+
   getById(id: string): Observable<Order> {
     return this.api
       .get<ApiResponse<Order>>(`orders/${id}`)
+      .pipe(map((response) => extractData(response)));
+  }
+
+  cancelPending(id: string): Observable<Order> {
+    return this.api
+      .post<ApiResponse<Order>>(`orders/${id}/cancel`, {})
       .pipe(map((response) => extractData(response)));
   }
 }

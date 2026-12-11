@@ -21,6 +21,10 @@ const eventQuerySchema = z.object({
   event: objectId
 });
 
+const optionalEventQuerySchema = z.object({
+  event: objectId.optional()
+});
+
 const idParamSchema = z.object({
   id: objectId
 });
@@ -33,6 +37,7 @@ module.exports = {
   commentBodySchema,
   updateCommentBodySchema,
   eventQuerySchema,
+  optionalEventQuerySchema,
   idParamSchema,
   statusSchema
 };

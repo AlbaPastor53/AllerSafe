@@ -9,7 +9,7 @@ import {
   signal,
   viewChild
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { loadStripe } from '@stripe/stripe-js';
 import type { Stripe, StripeCardElement } from '@stripe/stripe-js';
@@ -117,6 +117,7 @@ const CHECKOUT_STEPS: StepDefinition[] = [
 ];
 
 const PENDING_CHECKOUT_KEY = 'allersafe.pendingCheckout';
+const CHECKOUT_DEADLINE_KEY = 'allersafe.checkoutDeadline';
 const PHONE_PATTERN = /^[+]?[\d\s().-]{6,30}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -138,8 +139,18 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
           <p class="text-sm font-semibold uppercase tracking-wider text-brand">Checkout</p>
           <h1 class="mt-2 text-3xl font-semibold">Confirma tu reserva</h1>
         </div>
-        <a routerLink="/cart" class="button-secondary">Volver al carrito</a>
+        <a
+          href="/cart"
+          class="button-secondary"
+          (click)="leaveCheckout($event)"
+        >Volver al carrito</a>
       </div>
+
+      @if (remainingSeconds() !== null) {
+        <div class="mb-6 rounded-xl border border-[#5A4530] bg-[#24170F] px-4 py-3 text-sm font-semibold text-[#E0BD78]">
+          Tiempo restante de reserva: {{ countdownLabel() }}
+        </div>
+      }
 
       @if (confirmed(); as order) {
         <div class="rounded-2xl border border-[#5A6A3E] bg-[#2E3A22] p-6">
@@ -268,7 +279,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
             <button
               type="button"
               class="button-primary"
-              [disabled]="resumeBusy()"
+              [disabled]="resumeBusy() || remainingSeconds() === 0"
               (click)="payPending()"
             >
               {{ resumeBusy() ? 'Procesando...' : 'Pagar ' + formatPrice(resume.order.amount) }}
@@ -568,7 +579,11 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
               >
                 Volver
               </button>
-              <a routerLink="/cart" class="text-sm text-[#A99C8E] hover:text-[#E0BD78]">Volver al carrito</a>
+              <a
+                href="/cart"
+                class="text-sm text-[#A99C8E] hover:text-[#E0BD78]"
+                (click)="leaveCheckout($event)"
+              >Volver al carrito</a>
             </div>
           </div>
 
@@ -623,6 +638,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 })
 export class Checkout implements OnInit, OnDestroy {
   protected readonly store = inject(CartStore);
+  private readonly router = inject(Router);
   private readonly service = inject(CheckoutService);
   private readonly ordersService = inject(OrdersService);
   private readonly paymentsService = inject(PaymentsService);
@@ -640,6 +656,9 @@ export class Checkout implements OnInit, OnDestroy {
   private cardElement: StripeCardElement | null = null;
   private cardHost: HTMLElement | null = null;
   private destroyed = false;
+  private countdownTimer: ReturnType<typeof setInterval> | null = null;
+  private participantsAttached = false;
+  private creatingInitialPending = false;
 
   protected readonly steps = CHECKOUT_STEPS;
 
@@ -668,6 +687,7 @@ export class Checkout implements OnInit, OnDestroy {
   protected readonly cardComplete = signal(false);
   protected readonly cardElementError = signal<string | null>(null);
   protected readonly cardElementReady = signal(false);
+  protected readonly remainingSeconds = signal<number | null>(null);
 
   protected readonly items = computed(() => this.store.cart()?.items ?? []);
 
@@ -699,8 +719,20 @@ export class Checkout implements OnInit, OnDestroy {
   });
 
   protected readonly primaryDisabled = computed(
-    () => this.submitting() || this.cartBusy() || this.items().length === 0
+    () =>
+      this.submitting() ||
+      this.cartBusy() ||
+      this.items().length === 0 ||
+      (this.pendingOrder() !== null && this.remainingSeconds() === 0)
   );
+
+  protected countdownLabel(): string {
+    const seconds = this.remainingSeconds();
+    if (seconds === null) return '';
+    const minutes = Math.floor(seconds / 60);
+    const rest = seconds % 60;
+    return `${minutes}:${rest.toString().padStart(2, '0')}`;
+  }
 
   protected readonly departureEventName = departureEventName;
   protected readonly formatDate = formatDate;
@@ -713,12 +745,49 @@ export class Checkout implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
+    if (this.countdownTimer) clearInterval(this.countdownTimer);
     this.destroyCardElement();
+  }
+
+  private async createInitialPending(): Promise<void> {
+    if (this.creatingInitialPending || this.pendingOrder() || this.pendingResume() || this.confirmed()) return;
+    if (this.items().length === 0) return;
+
+    this.creatingInitialPending = true;
+    const snapshot = this.buildSnapshot();
+    const fingerprint = JSON.stringify({
+      version: this.store.cart()?.version,
+      participants: []
+    });
+    this.checkoutAttempt = {
+      fingerprint,
+      key: globalThis.crypto.randomUUID()
+    };
+
+    try {
+      const order = await firstValueFrom(
+        this.service.checkout(
+          { version: this.store.cart()?.version, participants: [] },
+          this.checkoutAttempt.key
+        )
+      );
+      this.pendingOrder.set(order);
+      this.confirmation.set(snapshot);
+      this.savePendingCheckout(order, snapshot);
+      this.startCountdown(order);
+    } catch (error) {
+      this.submitError.set(this.describePaymentError(error));
+    } finally {
+      this.creatingInitialPending = false;
+    }
   }
 
   private async init(): Promise<void> {
     await this.reload();
     await this.restorePending();
+    if (!this.confirmed() && !this.pendingResume() && this.items().length > 0 && this.remainingSeconds() !== 0) {
+      await this.createInitialPending();
+    }
     await this.prefillAssistant();
   }
 
@@ -827,7 +896,7 @@ export class Checkout implements OnInit, OnDestroy {
 
   protected async payPending(): Promise<void> {
     const resume = this.pendingResume();
-    if (!resume || this.resumeBusy()) return;
+    if (!resume || this.resumeBusy() || this.remainingSeconds() === 0) return;
 
     this.resumeBusy.set(true);
     this.resumeError.set(null);
@@ -842,9 +911,36 @@ export class Checkout implements OnInit, OnDestroy {
     }
   }
 
+  protected async leaveCheckout(event: Event): Promise<void> {
+    event.preventDefault();
+
+    const order = this.pendingOrder() ?? this.pendingResume()?.order ?? null;
+    if (order) {
+      try {
+        await firstValueFrom(this.ordersService.cancelPending(order._id));
+      } catch {
+        // Navegar igualmente evita dejar un temporizador activo en el frontend.
+      }
+    }
+
+    this.stopCountdown();
+    this.clearPendingCheckout();
+    this.clearCheckoutDeadline();
+    this.remainingSeconds.set(null);
+    this.pendingOrder.set(null);
+    this.pendingResume.set(null);
+    this.checkoutAttempt = null;
+    await this.router.navigate(['/cart']);
+  }
+
   protected dismissPending(): void {
     if (this.resumeBusy()) return;
+    const resume = this.pendingResume();
+    if (resume) {
+      void this.ordersService.cancelPending(resume.order._id).subscribe();
+    }
     this.clearPendingCheckout();
+    this.clearCheckoutDeadline();
     this.pendingResume.set(null);
     this.destroyCardElement();
     this.resumeError.set(null);
@@ -1072,6 +1168,37 @@ export class Checkout implements OnInit, OnDestroy {
     };
   }
 
+  private buildSnapshotFromOrder(order: Order): ConfirmationSnapshot {
+    const items = (order.items ?? []).map((item) => ({
+      name: item.event_name || 'Salida',
+      date: formatDate(item.start_datetime),
+      time: formatTime(item.start_datetime),
+      quantity: item.quantity,
+      unitPrice: item.unit_price,
+      lineTotal: item.line_total
+    }));
+
+    const attendees = (order.bookings ?? []).map((booking) => {
+      const p = booking.participant as { first_name?: string; last_name?: string; email?: string; phone?: string } | undefined;
+      const name = [p?.first_name, p?.last_name].filter(Boolean).join(' ').trim() || 'Asistente';
+      const item = (order.items ?? []).find((i) => String(i._id) === String(booking.order_item_id));
+      return {
+        name,
+        email: p?.email ?? '',
+        phone: p?.phone ?? '',
+        eventName: item?.event_name || 'Salida',
+        date: item ? formatDate(item.start_datetime) : '',
+        time: item ? formatTime(item.start_datetime) : ''
+      };
+    });
+
+    return {
+      items,
+      attendees,
+      paymentMethodLabel: 'Tarjeta (Stripe)'
+    };
+  }
+
   private async submit(): Promise<void> {
     if (this.submitting()) return;
 
@@ -1128,8 +1255,17 @@ export class Checkout implements OnInit, OnDestroy {
         this.pendingOrder.set(order);
         this.confirmation.set(snapshot);
         this.savePendingCheckout(order, snapshot);
+        this.startCountdown(order);
       }
 
+      if (!this.participantsAttached) {
+        await firstValueFrom(
+          this.service.attachParticipants(order._id, participants)
+        );
+        this.participantsAttached = true;
+      }
+
+      this.startCountdown(order);
       const paid = await this.payOrder(order);
       this.completePayment(paid, snapshot);
     } catch (error) {
@@ -1140,6 +1276,10 @@ export class Checkout implements OnInit, OnDestroy {
   }
 
   private async payOrder(order: Order): Promise<Order> {
+    if (this.remainingSeconds() === 0) {
+      throw new Error('La reserva ha expirado. Vuelve al carrito y crea una reserva nueva.');
+    }
+
     const fresh = await firstValueFrom(this.ordersService.getById(order._id));
 
     if (fresh.status === 'paid') {
@@ -1202,10 +1342,14 @@ export class Checkout implements OnInit, OnDestroy {
     order: Order,
     snapshot: ConfirmationSnapshot
   ): void {
+    this.stopCountdown();
+    this.clearCheckoutDeadline();
+    this.participantsAttached = false;
     this.clearPendingCheckout();
     this.pendingOrder.set(null);
     this.pendingResume.set(null);
     this.checkoutAttempt = null;
+    this.participantsAttached = false;
     this.destroyCardElement();
     this.confirmation.set(snapshot);
     this.confirmed.set(order);
@@ -1237,38 +1381,221 @@ export class Checkout implements OnInit, OnDestroy {
 
   private async restorePending(): Promise<void> {
     const stored = this.readPendingCheckout();
-    if (!stored) return;
 
-    try {
-      const order = await firstValueFrom(
-        this.ordersService.getById(stored.orderId)
-      );
+    if (stored) {
+      try {
+        const order = await firstValueFrom(this.ordersService.getById(stored.orderId));
 
-      if (order.status === 'paid') {
+        if (order.status === 'paid') {
+          this.clearPendingCheckout();
+          this.clearCheckoutDeadline();
+          this.confirmation.set(stored.snapshot);
+          this.confirmed.set(order);
+          return;
+        }
+
+        if (order.status === 'pending') {
+          const expired = this.isOrderExpired(order, stored.createdAt);
+          if (expired) {
+            this.clearPendingCheckout();
+            this.clearCheckoutDeadline();
+            this.remainingSeconds.set(0);
+            this.submitError.set('La reserva ha expirado. Vuelve al carrito y crea una reserva nueva.');
+            return;
+          }
+          this.pendingResume.set({ order, snapshot: stored.snapshot });
+          this.startCountdown(order, stored.createdAt);
+          this.scheduleCardMount();
+          return;
+        }
+
         this.clearPendingCheckout();
-        this.confirmation.set(stored.snapshot);
-        this.confirmed.set(order);
-        return;
+        this.clearCheckoutDeadline();
+      } catch {
+        // Si falla la recuperación local, intentamos fallback por backend.
+        this.clearPendingCheckout();
       }
-
-      if (order.status === 'pending') {
-        this.pendingResume.set({ order, snapshot: stored.snapshot });
-        this.scheduleCardMount();
-        return;
-      }
-
-      this.clearPendingCheckout();
-    } catch {
-      this.clearPendingCheckout();
     }
+
+    await this.restorePendingFromBackend();
+  }
+
+  private async restorePendingFromBackend(): Promise<void> {
+    try {
+      const orders = await firstValueFrom(this.ordersService.listMine());
+      const pending = (orders ?? [])
+        .filter((o) => o.status === 'pending')
+        .sort((a, b) => new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime())[0];
+
+      if (!pending) return;
+
+      const order = await firstValueFrom(this.ordersService.getById(pending._id));
+      if (order.status !== 'pending') {
+        if (order.status === 'paid') {
+          const snapshot = this.buildSnapshotFromOrder(order);
+          this.confirmation.set(snapshot);
+          this.confirmed.set(order);
+          this.clearPendingCheckout();
+          this.clearCheckoutDeadline();
+        }
+        return;
+      }
+
+      if (this.isOrderExpired(order)) {
+        this.clearPendingCheckout();
+        this.clearCheckoutDeadline();
+        this.remainingSeconds.set(0);
+        this.submitError.set('La reserva ha expirado. Vuelve al carrito y crea una reserva nueva.');
+        return;
+      }
+
+      const snapshot = this.buildSnapshotFromOrder(order);
+      this.pendingResume.set({ order, snapshot });
+      this.savePendingCheckout(order, snapshot);
+      this.startCountdown(order);
+      this.scheduleCardMount();
+    } catch {
+      // Sin recuperación backend disponible, el checkout sigue con flujo normal.
+    }
+  }
+
+  private isOrderExpired(order: Order, fallbackCreatedAt?: string): boolean {
+    const createdAt = order.created_at ? new Date(order.created_at).getTime() : NaN;
+    const fallback = fallbackCreatedAt ? new Date(fallbackCreatedAt).getTime() : NaN;
+    const base = Number.isFinite(createdAt) ? createdAt : fallback;
+    if (!Number.isFinite(base)) return false;
+    return Date.now() - base > 15 * 60 * 1000;
+  }
+
+  private startCountdown(order: Order, fallbackCreatedAt?: string): void {
+    this.stopCountdown();
+
+    const backendCreatedAt = order.created_at
+      ? new Date(order.created_at).getTime()
+      : Number.NaN;
+    const storedCreatedAt = fallbackCreatedAt
+      ? new Date(fallbackCreatedAt).getTime()
+      : Number.NaN;
+    const storedDeadline = this.readCheckoutDeadline();
+    const deadline = Number.isFinite(backendCreatedAt)
+      ? backendCreatedAt + 15 * 60 * 1000
+      : storedDeadline
+        ?? (Number.isFinite(storedCreatedAt)
+          ? storedCreatedAt + 15 * 60 * 1000
+          : Date.now() + 15 * 60 * 1000);
+    this.storageSet(CHECKOUT_DEADLINE_KEY, String(deadline));
+
+    const update = (): void => {
+      const seconds = Math.max(
+        0,
+        Math.floor((deadline - Date.now()) / 1000)
+      );
+      this.remainingSeconds.set(seconds);
+
+      if (seconds === 0) {
+        this.stopCountdown();
+        this.resumeError.set(
+          'La reserva ha expirado. Vuelve al carrito y crea una reserva nueva.'
+        );
+        this.submitError.set(
+          'La reserva ha expirado. Vuelve al carrito y crea una reserva nueva.'
+        );
+      }
+    };
+
+    update();
+    const remaining = this.remainingSeconds();
+    if (remaining !== null && remaining > 0) {
+      this.countdownTimer = setInterval(update, 1000);
+    }
+  }
+
+  private stopCountdown(): void {
+    if (this.countdownTimer) {
+      clearInterval(this.countdownTimer);
+      this.countdownTimer = null;
+    }
+  }
+
+  private startCheckoutCountdown(): void {
+    this.stopCountdown();
+
+    let deadline = this.readCheckoutDeadline();
+    if (deadline === null) {
+      deadline = Date.now() + 15 * 60 * 1000;
+      this.storageSet(CHECKOUT_DEADLINE_KEY, String(deadline));
+    }
+
+    const update = (): void => {
+      const seconds = Math.max(0, Math.floor((deadline - Date.now()) / 1000));
+      this.remainingSeconds.set(seconds);
+
+      if (seconds === 0) {
+        this.stopCountdown();
+        this.submitError.set(
+          'El tiempo de reserva ha expirado. Vuelve al carrito y añade las plazas de nuevo.'
+        );
+      }
+    };
+
+    update();
+    if ((this.remainingSeconds() ?? 0) > 0) {
+      this.countdownTimer = setInterval(update, 1000);
+    }
+  }
+
+  private storageGet(key: string): string | null {
+    for (const storage of this.storages()) {
+      try {
+        const value = storage.getItem(key);
+        if (value) return value;
+      } catch {
+        // ignorar almacenamiento no disponible
+      }
+    }
+    return null;
+  }
+
+  private storageSet(key: string, value: string): void {
+    for (const storage of this.storages()) {
+      try {
+        storage.setItem(key, value);
+      } catch {
+        // ignorar almacenamiento no disponible
+      }
+    }
+  }
+
+  private storageRemove(key: string): void {
+    for (const storage of this.storages()) {
+      try {
+        storage.removeItem(key);
+      } catch {
+        // ignorar almacenamiento no disponible
+      }
+    }
+  }
+
+  private storages(): Storage[] {
+    const result: Storage[] = [];
+    if (typeof localStorage !== 'undefined') result.push(localStorage);
+    if (typeof sessionStorage !== 'undefined') result.push(sessionStorage);
+    return result;
+  }
+
+  private readCheckoutDeadline(): number | null {
+    const value = Number(this.storageGet(CHECKOUT_DEADLINE_KEY));
+    return Number.isFinite(value) && value > 0 ? value : null;
+  }
+
+  private clearCheckoutDeadline(): void {
+    this.storageRemove(CHECKOUT_DEADLINE_KEY);
   }
 
   private savePendingCheckout(
     order: Order,
     snapshot: ConfirmationSnapshot
   ): void {
-    if (typeof sessionStorage === 'undefined') return;
-
     const payload: PendingCheckout = {
       orderId: order._id,
       snapshot,
@@ -1276,17 +1603,15 @@ export class Checkout implements OnInit, OnDestroy {
     };
 
     try {
-      sessionStorage.setItem(PENDING_CHECKOUT_KEY, JSON.stringify(payload));
+      this.storageSet(PENDING_CHECKOUT_KEY, JSON.stringify(payload));
     } catch {
       // El almacenamiento puede estar deshabilitado; el pago sigue funcionando.
     }
   }
 
   private readPendingCheckout(): PendingCheckout | null {
-    if (typeof sessionStorage === 'undefined') return null;
-
     try {
-      const raw = sessionStorage.getItem(PENDING_CHECKOUT_KEY);
+      const raw = this.storageGet(PENDING_CHECKOUT_KEY);
       if (!raw) return null;
 
       const parsed = JSON.parse(raw) as Partial<PendingCheckout> | null;
@@ -1296,13 +1621,13 @@ export class Checkout implements OnInit, OnDestroy {
         typeof parsed.orderId !== 'string' ||
         !parsed.snapshot
       ) {
-        sessionStorage.removeItem(PENDING_CHECKOUT_KEY);
+        this.storageRemove(PENDING_CHECKOUT_KEY);
         return null;
       }
 
       const snapshot = parsed.snapshot as Partial<ConfirmationSnapshot> | null;
       if (!snapshot || !Array.isArray(snapshot.items) || !Array.isArray(snapshot.attendees)) {
-        sessionStorage.removeItem(PENDING_CHECKOUT_KEY);
+        this.storageRemove(PENDING_CHECKOUT_KEY);
         return null;
       }
 
@@ -1313,13 +1638,7 @@ export class Checkout implements OnInit, OnDestroy {
   }
 
   private clearPendingCheckout(): void {
-    if (typeof sessionStorage === 'undefined') return;
-
-    try {
-      sessionStorage.removeItem(PENDING_CHECKOUT_KEY);
-    } catch {
-      // Sin almacenamiento no hay nada que limpiar.
-    }
+    this.storageRemove(PENDING_CHECKOUT_KEY);
   }
 
   private scheduleCardMount(): void {

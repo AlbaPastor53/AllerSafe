@@ -12,6 +12,10 @@ class CommentRepository {
     return Comment.find(filter).sort({ created_at: -1, _id: -1 });
   }
 
+  async findAllActive() {
+    return Comment.find({ isActive: true }).sort({ created_at: -1, _id: -1 });
+  }
+
   async create(data) {
     return Comment.create(data);
   }

@@ -18,12 +18,24 @@ class EventRepository {
     return Event.countDocuments({ host: hostId, deleted_at: null });
   }
 
+  async findIdsByHostId(hostId) {
+    return Event.find({ host: hostId, deleted_at: null }).select("_id").lean();
+  }
+
   async countByCategoryId(categoryId) {
     return Event.countDocuments({ categories: categoryId, deleted_at: null });
   }
 
   async countByLocationId(locationId) {
     return Event.countDocuments({ location: locationId, deleted_at: null });
+  }
+
+  async findIdsByCategoryId(categoryId) {
+    return Event.find({ categories: categoryId, deleted_at: null }).select("_id").lean();
+  }
+
+  async findIdsByLocationId(locationId) {
+    return Event.find({ location: locationId, deleted_at: null }).select("_id").lean();
   }
 
   async findById(id, { includeDeleted = false } = {}) {

@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   OnInit,
+  computed,
   inject,
   signal
 } from '@angular/core';
@@ -31,6 +32,13 @@ import {
   formatTime
 } from '../../../../shared/utils/format.util';
 
+interface BookingGroup {
+  key: string;
+  eventName: string;
+  departure: NonNullable<ReturnType<typeof bookingDeparture>>;
+  bookings: Booking[];
+}
+
 @Component({
   selector: 'app-booking-list',
   standalone: true,
@@ -44,6 +52,21 @@ import {
           <p class="mt-1 text-sm text-[#A99C8E]">
             {{ bookings().length }} reservas registradas
           </p>
+        </div>
+
+        <div class="w-full max-w-md">
+          <label class="form-label" for="booking-event-filter">Filtrar por experiencia</label>
+          <select
+            id="booking-event-filter"
+            class="form-input"
+            [value]="selectedEvent()"
+            (change)="selectedEvent.set($any($event.target).value)"
+          >
+            <option value="">Todas las experiencias</option>
+            @for (eventName of eventOptions(); track eventName) {
+              <option [value]="eventName">{{ eventName }}</option>
+            }
+          </select>
         </div>
       </div>
 
@@ -66,10 +89,33 @@ import {
           </p>
         }
 
-        <div
-          class="divide-y divide-[#4A3827] overflow-hidden rounded-2xl border border-[#4A3827] bg-[#24170F]"
-        >
-          @for (booking of bookings(); track booking._id) {
+        <p class="mb-4 text-sm text-[#A99C8E]">
+          Mostrando {{ filteredBookingsCount() }} reservas en {{ groupedBookings().length }} salida(s)
+          @if (selectedEvent()) {
+            <span>para <strong class="text-[#F5F0E6]">{{ selectedEvent() }}</strong>.</span>
+            <button type="button" class="ml-2 text-[#E0BD78] underline" (click)="selectedEvent.set('')">Quitar filtro</button>
+          }
+        </p>
+
+        @if (groupedBookings().length === 0) {
+          <app-empty-state
+            title="No hay reservas para esta experiencia"
+            message="Prueba con otra experiencia o quita el filtro."
+          />
+        } @else {
+        <div class="space-y-4">
+          @for (group of groupedBookings(); track group.key) {
+            <section class="overflow-hidden rounded-2xl border border-[#4A3827] bg-[#24170F]">
+              <header class="border-b border-[#4A3827] px-5 py-4">
+                <h2 class="font-semibold text-[#F5F0E6]">{{ group.eventName }}</h2>
+                <p class="mt-1 text-sm text-[#A99C8E]">
+                  Salida: {{ formatDate(group.departure.start_datetime) }} ·
+                  {{ formatTime(group.departure.start_datetime) }} ·
+                  {{ group.departure.booked_participants }}/{{ group.departure.capacity }} plazas
+                </p>
+              </header>
+              <div class="divide-y divide-[#4A3827]">
+          @for (booking of group.bookings; track booking._id) {
             <article class="p-5">
               <div class="flex flex-wrap items-start justify-between gap-3">
                 <div class="min-w-0">
@@ -180,7 +226,11 @@ import {
               }
             </article>
           }
+              </div>
+            </section>
+          }
         </div>
+        }
       }
     </section>
   `
@@ -189,6 +239,48 @@ export class BookingList implements OnInit {
   private readonly service = inject(BookingsService);
 
   protected readonly bookings = signal<Booking[]>([]);
+  protected readonly selectedEvent = signal('');
+
+  protected readonly eventOptions = computed(() => {
+    const names = new Set<string>();
+    for (const booking of this.bookings()) {
+      const name = bookingEventName(booking);
+      if (name) names.add(name);
+    }
+    return [...names].sort((a, b) => a.localeCompare(b));
+  });
+
+  protected readonly groupedBookings = computed<BookingGroup[]>(() => {
+    const groups = new Map<string, BookingGroup>();
+    const selected = this.selectedEvent();
+
+    for (const booking of this.bookings()) {
+      const departure = this.bookingDeparture(booking);
+      if (!departure) continue;
+
+      const eventName = bookingEventName(booking);
+      if (selected && eventName !== selected) continue;
+
+      const key = `${eventName}-${departure._id}`;
+      const existing = groups.get(key);
+      if (existing) {
+        existing.bookings.push(booking);
+      } else {
+        groups.set(key, {
+          key,
+          eventName,
+          departure,
+          bookings: [booking]
+        });
+      }
+    }
+
+    return [...groups.values()];
+  });
+
+  protected readonly filteredBookingsCount = computed(() =>
+    this.groupedBookings().reduce((total, group) => total + group.bookings.length, 0)
+  );
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly statusError = signal<string | null>(null);

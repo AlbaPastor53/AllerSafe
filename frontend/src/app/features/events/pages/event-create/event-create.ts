@@ -40,33 +40,27 @@ import { EventForm } from '../../components/event-form/event-form';
     template: `
         <div class="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
 
-            <nav class="mb-6 flex items-center gap-2 text-sm text-gray-500">
-
+            <nav class="mb-6 flex items-center gap-2 text-sm text-[#CFC3B2]">
                 <a
                     routerLink="/events"
-                    class="hover:text-gray-800 hover:underline"
+                    class="hover:text-[#F5F0E6] hover:underline"
                 >
                     Eventos
                 </a>
-
                 <span>/</span>
-
-                <span class="font-medium text-gray-800">
+                <span class="font-medium text-[#F5F0E6]">
                     Nuevo evento
                 </span>
-
             </nav>
 
-            <div class="mb-6">
-
-                <h1 class="text-2xl font-semibold text-gray-900">
+            <div class="mb-6 rounded-2xl border border-[#4A3827] bg-[#24170F] p-5">
+                <p class="text-sm font-semibold uppercase tracking-wider text-[#E0BD78]">Gestión</p>
+                <h1 class="mt-2 text-2xl font-semibold text-[#F5F0E6]">
                     Crear evento
                 </h1>
-
-                <p class="mt-0.5 text-sm text-gray-500">
+                <p class="mt-1 text-sm text-[#CFC3B2]">
                     Rellena los datos obligatorios para dar de alta un evento.
                 </p>
-
             </div>
 
             <app-event-form

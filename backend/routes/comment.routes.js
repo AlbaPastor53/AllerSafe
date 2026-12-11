@@ -8,6 +8,7 @@ const {
   commentBodySchema,
   updateCommentBodySchema,
   eventQuerySchema,
+  optionalEventQuerySchema,
   idParamSchema,
   statusSchema
 } = require("../schemas/comment.schema");
@@ -15,12 +16,12 @@ const {
 const router = express.Router();
 
 router.get("/", validate(eventQuerySchema, "query"), controller.getAll);
-router.get("/summary", validate(eventQuerySchema, "query"), controller.summary);
+router.get("/summary", validate(optionalEventQuerySchema, "query"), controller.summary);
 router.get(
   "/sentiment",
   authentication,
   admin,
-  validate(eventQuerySchema, "query"),
+  validate(optionalEventQuerySchema, "query"),
   controller.sentiment
 );
 router.get("/:id", validate(idParamSchema, "params"), controller.getById);

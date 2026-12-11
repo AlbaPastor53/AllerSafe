@@ -30,6 +30,16 @@ class DepartureRepository {
     return Departure.countDocuments({ event: eventId, deleted_at: null });
   }
 
+  async countActiveByEventIds(eventIds) {
+    if (!Array.isArray(eventIds) || eventIds.length === 0) return 0;
+
+    return Departure.countDocuments({
+      event: { $in: eventIds },
+      deleted_at: null,
+      status: { $in: ["scheduled", "full"] }
+    });
+  }
+
   async create(data) {
     return Departure.create(data);
   }

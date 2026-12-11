@@ -33,11 +33,13 @@ export class CommentsService {
       .pipe(map((response) => extractData(response)));
   }
 
-  sentiment(eventId: string): Observable<SentimentAnalysis> {
+  sentiment(eventId?: string): Observable<SentimentAnalysis> {
+    const path = eventId
+      ? `comments/sentiment?event=${encodeURIComponent(eventId)}`
+      : 'comments/sentiment';
+
     return this.api
-      .get<ApiResponse<SentimentAnalysis>>(
-        `comments/sentiment?event=${encodeURIComponent(eventId)}`
-      )
+      .get<ApiResponse<SentimentAnalysis>>(path)
       .pipe(map((response) => extractData(response)));
   }
 

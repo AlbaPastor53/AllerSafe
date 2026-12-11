@@ -24,16 +24,16 @@ import { Location } from '../../../../core/models/location.model';
         <form
             [formGroup]="form"
             (ngSubmit)="submit()"
-            class="space-y-8 rounded-2xl border border-gray-200 bg-white p-6"
+            class="space-y-8 rounded-2xl border border-[#5A4530] bg-[#1B130D] p-6 shadow-lg shadow-black/20"
         >
             @if (catalogError()) {
-                <p class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+                <p class="rounded-lg border border-[#7A4A3C] bg-[#3A211A] px-3 py-2 text-sm text-[#F0BDB2]">
                     {{ catalogError() }}
                 </p>
             }
 
-            <section class="space-y-4">
-                <h2 class="text-base font-semibold text-gray-900">
+            <section class="space-y-4 border-b border-[#3A2C1F] pb-6">
+                <h2 class="text-base font-semibold text-[#F5F0E6]">
                     Datos del evento
                 </h2>
 
@@ -96,8 +96,8 @@ import { Location } from '../../../../core/models/location.model';
                 </div>
             </section>
 
-            <section class="space-y-4">
-                <h2 class="text-base font-semibold text-gray-900">
+            <section class="space-y-4 border-b border-[#3A2C1F] pb-6">
+                <h2 class="text-base font-semibold text-[#F5F0E6]">
                     Programación
                 </h2>
 
@@ -188,7 +188,7 @@ import { Location } from '../../../../core/models/location.model';
             </section>
 
             <section class="space-y-4">
-                <h2 class="text-base font-semibold text-gray-900">
+                <h2 class="text-base font-semibold text-[#F5F0E6]">
                     Relaciones
                 </h2>
 
@@ -256,12 +256,12 @@ import { Location } from '../../../../core/models/location.model';
 
                     <div class="sm:col-span-2">
                         <label class="form-label" for="categories">
-                            Categorías * (mantén pulsado Ctrl para seleccionar varias)
+                            Categorías *
                         </label>
 
                         <select
                             id="categories"
-                            class="form-input"
+                            class="form-input min-h-32"
                             formControlName="categories"
                             multiple
                             size="5"
@@ -276,6 +276,10 @@ import { Location } from '../../../../core/models/location.model';
                                 </option>
                             }
                         </select>
+
+                        <p class="mt-1 text-xs text-[#A99C8E]">
+                            Puedes seleccionar varias categorías. En escritorio, mantén pulsado Ctrl (o Cmd en Mac) para elegir más de una.
+                        </p>
 
                         @if (errorFor('categories')) {
                             <p class="form-error">

@@ -89,6 +89,14 @@ class CartRepository {
       withSession({ new: true, runValidators: true }, session)
     );
   }
+
+  async setTotals(id, totalProducts, totalPrice, { session = null } = {}) {
+    return Cart.findOneAndUpdate(
+      { _id: id },
+      { $set: { total_products: totalProducts, total_price: totalPrice } },
+      withSession({ new: true, runValidators: true }, session)
+    );
+  }
 }
 
 module.exports = new CartRepository();

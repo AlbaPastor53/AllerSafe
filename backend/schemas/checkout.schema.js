@@ -37,11 +37,28 @@ const checkoutBodySchema = z
     version: z.number().int().nonnegative("Debe ser una versión válida").optional(),
     participants: z
       .array(participantSchema)
-      .min(1, "Debes indicar al menos un participante")
       .max(100, "No se pueden reservar más de 100 plazas de una vez")
+      .default([])
+  })
+  .strict();
+
+const checkoutConfirmBodySchema = z
+  .object({
+    orderId: objectId
+  })
+  .strict();
+
+const checkoutParticipantsBodySchema = z
+  .object({
+    participants: z
+      .array(participantSchema)
+      .min(1)
+      .max(100)
   })
   .strict();
 
 module.exports = {
-  checkoutBodySchema
+  checkoutBodySchema,
+  checkoutConfirmBodySchema,
+  checkoutParticipantsBodySchema
 };

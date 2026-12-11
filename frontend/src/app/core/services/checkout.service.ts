@@ -24,4 +24,10 @@ export class CheckoutService {
       )
       .pipe(map((response) => extractData(response)));
   }
+
+  attachParticipants(orderId: string, participants: CheckoutPayload['participants']): Observable<Order> {
+    return this.api
+      .post<ApiResponse<Order>>(`checkout/${orderId}/participants`, { participants })
+      .pipe(map((response) => extractData(response)));
+  }
 }

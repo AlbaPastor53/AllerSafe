@@ -6,6 +6,8 @@ export type BookingStatus = 'pending' | 'confirmed' | 'cancelled' | 'completed';
 export interface BookingParticipant {
   first_name: string;
   last_name: string;
+  email?: string;
+  phone?: string;
   allergies: string[];
   dietary_restrictions: string[];
   notes: string;

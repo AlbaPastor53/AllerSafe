@@ -30,6 +30,32 @@ class CheckoutController {
       next(error);
     }
   }
+
+  async confirm(req, res, next) {
+    try {
+      const orderId = req.params.orderId || req.body.orderId;
+      const order = await checkoutService.confirmPayment(
+        req.user.id,
+        orderId
+      );
+      res.json({ success: true, data: order });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async attachParticipants(req, res, next) {
+    try {
+      const order = await checkoutService.attachParticipants(
+        req.user.id,
+        req.params.orderId,
+        req.body.participants
+      );
+      res.json({ success: true, data: order });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 module.exports = new CheckoutController();

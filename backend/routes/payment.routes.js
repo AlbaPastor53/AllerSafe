@@ -5,16 +5,20 @@ const { orderIdParamSchema } = require("../schemas/payment.schema");
 
 const router = express.Router();
 
-router.post(
-  "/:orderId/intent",
-  validate(orderIdParamSchema, "params"),
-  controller.createIntent
-);
+for (const route of ["intent", "create_intent"]) {
+  router.post(
+    `/:orderId/${route}`,
+    validate(orderIdParamSchema, "params"),
+    controller.createIntent
+  );
+}
 
-router.post(
-  "/:orderId/confirm",
-  validate(orderIdParamSchema, "params"),
-  controller.confirm
-);
+for (const route of ["confirm", "confirm_payment"]) {
+  router.post(
+    `/:orderId/${route}`,
+    validate(orderIdParamSchema, "params"),
+    controller.confirm
+  );
+}
 
 module.exports = router;
