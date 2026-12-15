@@ -68,82 +68,8 @@ import { AuthService } from '../../../core/services/auth.service';
       </div>
 
       <nav class="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-        <a
-          routerLink="/shop"
-          routerLinkActive="bg-[#3A291D] text-brand"
-          class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-[#D9CDBD] transition-colors hover:bg-[#3A291D] hover:text-[#E0BD78]"
-          (click)="close.emit()"
-        >
-          <svg
-            class="h-5 w-5 shrink-0"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
-            <line x1="3" y1="6" x2="21" y2="6" />
-            <path d="M16 10a4 4 0 0 1-8 0" />
-          </svg>
-          Tienda
-        </a>
-
-        @if (isAuthenticated()) {
-          <a
-            routerLink="/departures"
-            routerLinkActive="bg-[#3A291D] text-brand"
-            [routerLinkActiveOptions]="{ exact: true }"
-            class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-[#D9CDBD] transition-colors hover:bg-[#3A291D] hover:text-[#E0BD78]"
-            (click)="close.emit()"
-          >
-            <svg
-              class="h-5 w-5 shrink-0"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
-              <path d="M6 12v5c3 3 9 3 12 0v-5" />
-            </svg>
-            Clases
-          </a>
-
-          <a
-            routerLink="/profile"
-            routerLinkActive="bg-[#3A291D] text-brand"
-            class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-[#D9CDBD] transition-colors hover:bg-[#3A291D] hover:text-[#E0BD78]"
-            (click)="close.emit()"
-          >
-            <svg
-              class="h-5 w-5 shrink-0"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-              <circle cx="9" cy="7" r="4" />
-              <path d="M19 10v4c0 2.5-3 4-3 4s-3-1.5-3-4v-4l3-1 3 1z" />
-            </svg>
-            Perfil
-          </a>
-        }
-
         @if (isAdmin()) {
-          <div class="pt-3">
+          <div>
             <p class="px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-[#8E7F6F]">
               Administración
             </p>
@@ -309,7 +235,6 @@ export class Sidebar {
   private readonly auth = inject(AuthService);
 
   readonly open = input(false);
-  readonly isAuthenticated = input(false);
   readonly close = output<void>();
 
   protected readonly isAdmin = this.auth.isAdmin;

@@ -9,7 +9,16 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { debounceTime } from 'rxjs';
 import { hostDisplayName } from '../../../../core/models/host.model';
-import {SHOP_PAGE_SIZE, SHOP_PRICE_MAX, SHOP_PRICE_MIN, SHOP_PRICE_STEP, ShopFilterKey, ShopFilters} from '../../../../core/models/shop.model';
+import { isEventSort } from '../../../../core/models/event.model';
+import {
+  SHOP_PAGE_SIZE,
+  SHOP_PRICE_MAX,
+  SHOP_PRICE_MIN,
+  SHOP_PRICE_STEP,
+  SHOP_SORT_OPTIONS,
+  ShopFilterKey,
+  ShopFilters
+} from '../../../../core/models/shop.model';
 import {readUrlState,toShopQueryParams} from '../../utils/shop-url.util';
 import { ShopStore } from '../../../../core/stores/shop.store';
 import { FilterField } from '../../../../shared/components/filters/filters';
@@ -47,8 +56,8 @@ import { ShopPriceRange } from '../../components/price-range-slider/price-range-
     ExperienceCard
   ],
   template: `
-    <section class="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
-      <header class="space-y-1">
+    <section class="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
+      <header class="space-y-3">
         <p class="text-sm font-semibold uppercase tracking-wider text-brand">
           Tienda
         </p>
@@ -156,6 +165,12 @@ export class ShopList implements OnInit {
       options: this.store
         .locations()
         .map((location) => ({ value: location._id, label: location.name }))
+    },
+    {
+      key: 'sort',
+      label: 'OrderBy',
+      options: SHOP_SORT_OPTIONS,
+      hideEmpty: true
     }
   ]);
 
@@ -184,7 +199,8 @@ export class ShopList implements OnInit {
     this.updateUrl({
       category: values['category'] || undefined,
       host: values['host'] || undefined,
-      location: values['location'] || undefined
+      location: values['location'] || undefined,
+      sort: isEventSort(values['sort']) ? values['sort'] : undefined
     });
   }
 
@@ -211,6 +227,9 @@ export class ShopList implements OnInit {
         break;
       case 'price':
         this.updateUrl({ minPrice: undefined, maxPrice: undefined });
+        break;
+      case 'sort':
+        this.updateUrl({ sort: undefined });
         break;
     }
   }

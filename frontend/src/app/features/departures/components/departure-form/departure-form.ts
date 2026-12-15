@@ -170,6 +170,7 @@ export class DepartureForm {
 
   readonly departure = input<Departure | null>(null);
   readonly events = input<Event[]>([]);
+  readonly defaultEventId = input<string | null>(null);
   readonly loadError = input<string | null>(null);
   readonly formSubmit = output<DeparturePayload>();
   readonly cancelled = output<void>();
@@ -205,24 +206,34 @@ export class DepartureForm {
     effect(() => {
       const departure = this.departure();
 
-      if (!departure) return;
+      if (departure) {
+        this.form.patchValue({
+          event: this.currentEventId() ?? '',
+          start_datetime: formatDateTimeLocal(departure.start_datetime),
+          end_datetime: formatDateTimeLocal(departure.end_datetime),
+          capacity: departure.capacity,
+          price: departure.price,
+          booked_participants: departure.booked_participants ?? 0,
+          status: departure.status,
+          slug: departure.slug,
+          is_active: departure.is_active
+        });
+        return;
+      }
 
-      this.form.patchValue({
-        event: this.currentEventId() ?? '',
-        start_datetime: formatDateTimeLocal(departure.start_datetime),
-        end_datetime: formatDateTimeLocal(departure.end_datetime),
-        capacity: departure.capacity,
-        price: departure.price,
-        booked_participants: departure.booked_participants ?? 0,
-        status: departure.status,
-        slug: departure.slug,
-        is_active: departure.is_active
-      });
+      const defaultEventId = this.defaultEventId();
+      if (defaultEventId) this.form.controls.event.setValue(defaultEventId);
     });
   }
 
   protected isEventAvailable(event: Event): boolean {
-    return event.is_active || event._id === this.currentEventId();
+    const eventId = event._id;
+
+    return (
+      event.is_active ||
+      eventId === this.currentEventId() ||
+      eventId === this.defaultEventId()
+    );
   }
 
   protected errorFor(name: string): string | null {

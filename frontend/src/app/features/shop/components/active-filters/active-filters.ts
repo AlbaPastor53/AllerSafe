@@ -10,7 +10,7 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (filters().length > 0) {
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-3 py-1">
         <span
           class="text-xs font-semibold uppercase tracking-wider text-[#8E7F6F]"
         >

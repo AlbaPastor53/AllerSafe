@@ -45,6 +45,8 @@ import { AuthService } from '../../../../core/services/auth.service';
 
 import { CommentsService } from '../../../../core/services/comments.service';
 
+import { EventDepartures } from '../../../departures/components/event-departures/event-departures';
+
 
 @Component({
     selector: 'app-event-detail',
@@ -55,7 +57,8 @@ import { CommentsService } from '../../../../core/services/comments.service';
         RouterLink,
         EmptyState,
         ErrorState,
-        SkeletonLoader
+        SkeletonLoader,
+        EventDepartures
     ],
 
     template: `
@@ -310,6 +313,11 @@ import { CommentsService } from '../../../../core/services/comments.service';
                         </dl>
 
                     </section>
+
+                    <app-event-departures
+                        [event]="event()!"
+                        [canManage]="isAdmin()"
+                    />
 
                 </div>
             }

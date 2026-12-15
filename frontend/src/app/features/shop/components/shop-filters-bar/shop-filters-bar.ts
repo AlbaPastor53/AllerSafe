@@ -17,8 +17,8 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Search, Filters, PriceRangeSlider],
   template: `
-    <div class="space-y-4 rounded-2xl border border-[#4A3827] bg-[#24170F] p-4">
-      <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+    <div class="space-y-8 rounded-2xl border border-[#4A3827] bg-[#24170F] p-5 sm:p-6">
+      <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end mb-3">
         <app-search
           label="Buscar"
           placeholder="Buscar por nombre..."
@@ -40,7 +40,7 @@ import {
         (valueChange)="filterChange.emit($event)"
       />
 
-      <div class="flex flex-wrap items-end gap-4">
+      <div class="flex flex-wrap items-end gap-5">
         <app-price-range-slider
           [minValue]="minPrice()"
           [maxValue]="maxPrice()"

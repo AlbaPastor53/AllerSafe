@@ -1,4 +1,5 @@
 import { ParamMap } from '@angular/router';
+import { isEventSort } from '../../../core/models/event.model';
 import { DEFAULT_SHOP_SORT, ShopFilters } from '../../../core/models/shop.model';
 
 /**
@@ -22,8 +23,7 @@ export function readUrlState(params: ParamMap): {
       location: params.get('location') || undefined,
       minPrice: readPositiveNumber(params.get('minPrice')) ?? undefined,
       maxPrice: readPositiveNumber(params.get('maxPrice')) ?? undefined,
-      // La URL no guarda el orden; siempre se pide el orden por defecto.
-      sort: DEFAULT_SHOP_SORT
+      sort: readSort(params.get('sort'))
     },
     page: readPositiveNumber(params.get('page')) ?? 1
   };
@@ -42,10 +42,17 @@ export function toShopQueryParams(
   if (filters.location) queryParams['location'] = filters.location;
   if (filters.minPrice !== undefined) queryParams['minPrice'] = filters.minPrice;
   if (filters.maxPrice !== undefined) queryParams['maxPrice'] = filters.maxPrice;
-  // El orden no se guarda en la URL: siempre se usa el orden por defecto.
+  if (filters.sort && filters.sort !== DEFAULT_SHOP_SORT) {
+    queryParams['sort'] = filters.sort;
+  }
   if (page > 1) queryParams['page'] = page;
 
   return queryParams;
+}
+
+/** Lee el orden de la URL y usa el orden por defecto si no es válido. */
+function readSort(value: string | null) {
+  return isEventSort(value) ? value : DEFAULT_SHOP_SORT;
 }
 
 /** Convierte un parámetro en número positivo; null si no es válido. */

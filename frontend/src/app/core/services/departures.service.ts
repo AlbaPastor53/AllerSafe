@@ -55,4 +55,8 @@ export class DeparturesService {
       })
       .pipe(map((response) => extractData(response)));
   }
+
+  remove(id: string): Observable<void> {
+    return this.api.delete<void>(`departures/${encodeURIComponent(id)}`);
+  }
 }

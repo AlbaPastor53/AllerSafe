@@ -65,6 +65,17 @@ export type EventSort =
   | 'name_asc'
   | 'name_desc';
 
+export const EVENT_SORT_VALUES: readonly EventSort[] = [
+  'price_asc',
+  'price_desc',
+  'name_asc',
+  'name_desc'
+];
+
+export function isEventSort(value: string | null | undefined): value is EventSort {
+  return !!value && (EVENT_SORT_VALUES as readonly string[]).includes(value);
+}
+
 export const STATUS_LABELS: Record<EventStatus, string> = {
   draft: 'Borrador',
   published: 'Publicado'

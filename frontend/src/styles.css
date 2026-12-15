@@ -68,7 +68,7 @@
   }
 
   .form-label {
-    @apply mb-1 block text-sm font-medium text-[#E4D8C8];
+    @apply mb-2 block text-sm font-medium text-[#E4D8C8];
   }
 
   .form-input {

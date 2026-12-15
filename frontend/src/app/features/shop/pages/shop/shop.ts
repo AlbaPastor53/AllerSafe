@@ -21,7 +21,7 @@ import {
   imports: [RouterLink, EventCarousel, FilterCarousel],
   template: `
     <section class="mx-auto max-w-7xl space-y-12 px-4 py-8 sm:px-6 lg:px-8">
-      <section class="shop-hero" aria-labelledby="shop-hero-title">
+      <section class="shop-hero mb-8" aria-labelledby="shop-hero-title">
         <div class="shop-hero-content">
           <p class="shop-hero-kicker">Tienda</p>
 
@@ -43,7 +43,7 @@ import {
         (retry)="reloadHome()"
       />
 
-      <div class="space-y-4">
+      <div class="space-y-1">
         <div
           class="flex flex-wrap items-center justify-between gap-3 text-sm text-[#A99C8E]"
         >
@@ -64,6 +64,7 @@ import {
         </div>
       </div>
 
+      <div class="flex flex-col gap-8">
       <app-filter-carousel
         title="Categorías"
         subtitle="Explora las experiencias según su temática."
@@ -99,7 +100,9 @@ import {
         (select)="goToList('host', $event)"
         (retry)="reloadHome()"
       />
+       </div>
     </section>
+   
   `
 })
 export class Shop implements OnInit {

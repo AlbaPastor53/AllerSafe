@@ -85,7 +85,8 @@ export class ShopStore {
   readonly filterValues = computed<Record<string, string>>(() => ({
     category: this._filters().category ?? '',
     host: this._filters().host ?? '',
-    location: this._filters().location ?? ''
+    location: this._filters().location ?? '',
+    sort: this._filters().sort ?? DEFAULT_SHOP_SORT
   }));
 
   readonly priceRange = computed(() => ({

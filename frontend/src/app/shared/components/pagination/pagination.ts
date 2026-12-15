@@ -15,7 +15,7 @@ import {
   template: `
     @if (totalPages() > 1) {
       <nav
-        class="flex flex-wrap items-center justify-center gap-2"
+        class="flex flex-wrap items-center justify-center gap-3 px-1 py-3"
         aria-label="Paginación de experiencias"
       >
         <button
@@ -29,7 +29,7 @@ import {
 
         @for (item of pages(); track $index) {
           @if (item === 0) {
-            <span class="px-2 text-[#8E7F6F]">…</span>
+            <span class="px-3 text-[#8E7F6F]">…</span>
           } @else {
             <button
               type="button"

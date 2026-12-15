@@ -17,6 +17,7 @@ export class DeparturesStore {
   private readonly _loading = signal(false);
   private readonly _error = signal<string | null>(null);
   private readonly _loaded = signal(false);
+  private readonly _filterKey = signal('');
 
   readonly departures = this._departures.asReadonly();
   readonly loading = this._loading.asReadonly();
@@ -25,12 +26,15 @@ export class DeparturesStore {
   readonly count = computed(() => this._departures().length);
 
   async load(filters: DepartureFilters = {}, force = false): Promise<void> {
-    if (this._loaded() && !force) return;
+    const key = this.filterKey(filters);
+
+    if (this._loaded() && !force && this._filterKey() === key) return;
 
     this._loading.set(true);
     this._error.set(null);
     try {
       this._departures.set(await firstValueFrom(this.service.list(filters)));
+      this._filterKey.set(key);
       this._loaded.set(true);
     } catch (error) {
       this._error.set('No se han podido cargar las salidas.');
@@ -64,6 +68,13 @@ export class DeparturesStore {
     return departure;
   }
 
+  async remove(id: string): Promise<void> {
+    await firstValueFrom(this.service.remove(id));
+    this._departures.update((items) => items.filter((item) => item._id !== id));
+    this._error.set(null);
+    invalidateShopCatalog();
+  }
+
   patch(departure: Departure): void {
     this._departures.update((items) =>
       items.map((item) => (item._id === departure._id ? departure : item))
@@ -76,5 +87,13 @@ export class DeparturesStore {
     this._loading.set(false);
     this._error.set(null);
     this._loaded.set(false);
+    this._filterKey.set('');
+  }
+
+  private filterKey(filters: DepartureFilters): string {
+    return JSON.stringify({
+      event: filters.event ?? '',
+      includeDeleted: filters.includeDeleted === true
+    });
   }
 }
